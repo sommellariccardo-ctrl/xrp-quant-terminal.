@@ -1,0 +1,15 @@
+XRP Quant Terminal 0.9.13-TEMP
+Build: 2026-12-01
+Base: 0.9.12-TEMP
+Mode: PAPER/SHADOW only
+Journal reset: backup includes operator chart annotations; reset clears chart annotation localStorage archive.
+124a27ea97d1a0d60cb44f2b5dd7bd342b59265087bbb9034b8ca1ae722f6e0a  index.html
+b366a292b6e1407c3c768c2e6461d290615ffbb117463255bc887114a4ae95f4  chart-engine.js
+b1b6135665dd89c070753ffc0e6f831285845adbe6e7f5e6201f9f7aeaa104bf  cockpit-core.js
+580ce5e0cb8045af95c77d6373ff95f136e93cd7d9cea0c8842bfc7fde5650a8  entry-engine.js
+2a10e05dc5ee63d5763a3501c2d1ef456100af9926a0db051309a09737fab9db  bybit-live-feed.js
+20bd9888bf8703bc4c10aa62a542d164ba96533f0108b97678c540e2c613fa4c  trade-reconciliation.js
+29c1651ffadf4f3ba3d12b52eeab45d00c475e82d7e234c97ca3e9e7ee568cb2  sw.js
+13d90607d38a2bcf54b74c7cd610aa0eabaca05ec5c5c12dd9860879fe9df50f  manifest.webmanifest
+e3dcb33c33789eb337905b44e19f27ac0889713bd57151ba4dd6e698bca50954  icon-192.png
+7ed1f206230a8e75c0139262a08f46987b5af6265398b67d1b28805bec1de784  icon-512.png

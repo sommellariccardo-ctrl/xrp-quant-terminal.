@@ -1,5 +1,5 @@
-/* XRP Quant Terminal PWA Service Worker — build 0.9.10 TEMP */
-const CACHE_NAME = 'xrp-quant-v0911-temp';
+/* XRP Quant Terminal PWA Service Worker — build 0.9.13 TEMP */
+const CACHE_NAME = 'xrp-quant-v0913-temp';
 const CACHE_PREFIX = 'xrp-quant-';
 const BASE = self.registration.scope;
 const APP_FILES = [

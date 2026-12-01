@@ -15,6 +15,20 @@
   const STRUCTURE_FALLBACK_KEY = 'xrpQuantOperatorStructuresV093';
   let dbPromise = null;
   let storageMode = 'INDEXED_DB';
+  let sessionContext = { buildVersion: 'UNKNOWN', sessionId: null, sessionDate: null, sessionStartedAt: null };
+  const SEED_SUPPRESSED_KEY = 'xrpQuantFeedbackSeedSuppressed';
+
+  function setSessionContext(context) {
+    sessionContext = {
+      buildVersion: String(context?.buildVersion || 'UNKNOWN'),
+      sessionId: context?.sessionId ? String(context.sessionId) : null,
+      sessionDate: context?.sessionDate ? String(context.sessionDate) : null,
+      sessionStartedAt: Number(context?.sessionStartedAt) || null
+    };
+    return { ...sessionContext };
+  }
+
+  function sessionFields() { return { ...sessionContext }; }
 
   function makeId(prefix) {
     let token;
@@ -122,7 +136,12 @@
       eventType: event.eventType || 'UNCLASSIFIED',
       source: event.source || 'xrp-quant-terminal',
       engineVersion: event.engineVersion || '0.9.3-trade-cockpit',
-      ...event
+      ...sessionFields(),
+      ...event,
+      buildVersion: event.buildVersion || sessionContext.buildVersion,
+      sessionId: event.sessionId || sessionContext.sessionId,
+      sessionDate: event.sessionDate || sessionContext.sessionDate,
+      sessionStartedAt: event.sessionStartedAt || sessionContext.sessionStartedAt
     };
     await putRecord(EVENT_STORE, record, EVENT_FALLBACK_KEY, 10000);
     return record;
@@ -135,7 +154,12 @@
       createdAt: Number(feedback.createdAt) || Date.now(),
       status: feedback.status || 'PENDING_VALIDATION',
       validationMode: 'OFFLINE_ONLY',
-      ...feedback
+      ...sessionFields(),
+      ...feedback,
+      buildVersion: feedback.buildVersion || sessionContext.buildVersion,
+      sessionId: feedback.sessionId || sessionContext.sessionId,
+      sessionDate: feedback.sessionDate || sessionContext.sessionDate,
+      sessionStartedAt: feedback.sessionStartedAt || sessionContext.sessionStartedAt
     };
     await putRecord(FEEDBACK_STORE, record, FEEDBACK_FALLBACK_KEY, 5000);
     await logEvent({
@@ -152,6 +176,7 @@
   }
 
   async function seedInitialFeedback() {
+    try { if (root.localStorage?.getItem(SEED_SUPPRESSED_KEY) === '1') return false; } catch (_) {}
     const all = await getAllRecords(FEEDBACK_STORE, FEEDBACK_FALLBACK_KEY);
     if (all.some(x => x.feedbackId === 'FB-000001')) return false;
     await putRecord(FEEDBACK_STORE, {
@@ -260,6 +285,7 @@
       schemaVersion: 1,
       annotationId: annotation.annotation_id,
       receivedAt: Date.now(),
+      ...sessionFields(),
       symbol: annotation.symbol,
       category: annotation.category,
       timeframe: String(annotation.timeframe),
@@ -495,17 +521,48 @@
     };
   }
 
-  async function exportJSONL() {
+  async function clearAllRecords() {
     const [events, feedback, structures] = await Promise.all([allEvents(), allFeedback(), allOperatorStructures()]);
+    const counts = { events: events.length, feedback: feedback.length, structures: structures.length };
+    if (root.indexedDB) {
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction([EVENT_STORE, FEEDBACK_STORE, STRUCTURE_STORE], 'readwrite');
+        tx.objectStore(EVENT_STORE).clear();
+        tx.objectStore(FEEDBACK_STORE).clear();
+        tx.objectStore(STRUCTURE_STORE).clear();
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error('Cancellazione IndexedDB fallita'));
+        tx.onabort = () => reject(tx.error || new Error('Cancellazione IndexedDB annullata'));
+      });
+      storageMode = 'INDEXED_DB';
+    } else {
+      storageMode = 'LOCAL_FALLBACK';
+    }
+    for (const key of [EVENT_FALLBACK_KEY, FEEDBACK_FALLBACK_KEY, STRUCTURE_FALLBACK_KEY]) {
+      try { root.localStorage?.removeItem(key); } catch (error) { throw new Error('Cancellazione archivio locale fallita: ' + error.message); }
+    }
+    try { root.localStorage?.setItem(SEED_SUPPRESSED_KEY, '1'); } catch (_) {}
+    return { ...counts, storageMode, seedFeedbackSuppressed: true };
+  }
+
+  async function exportJSONL(options = {}) {
+    const [events, feedback, structures] = await Promise.all([allEvents(), allFeedback(), allOperatorStructures()]);
+    const sessionId = options?.sessionId ? String(options.sessionId) : null;
+    const eventRows = sessionId ? events.filter(item => item.sessionId === sessionId) : events;
+    const feedbackRows = sessionId ? feedback.filter(item => item.sessionId === sessionId) : feedback;
+    const structureRows = sessionId ? structures.filter(item => item.sessionId === sessionId) : structures;
     const lines = [];
-    for (const event of events) lines.push(JSON.stringify({ recordType: 'EVENT', ...event }));
-    for (const item of feedback) lines.push(JSON.stringify({ recordType: 'FEEDBACK', ...item }));
-    for (const item of structures) lines.push(JSON.stringify({ recordType: 'OPERATOR_STRUCTURE', ...item }));
+    for (const event of eventRows) lines.push(JSON.stringify({ recordType: 'EVENT', ...event }));
+    for (const item of feedbackRows) lines.push(JSON.stringify({ recordType: 'FEEDBACK', ...item }));
+    for (const item of structureRows) lines.push(JSON.stringify({ recordType: 'OPERATOR_STRUCTURE', ...item }));
     return lines.join('\n') + (lines.length ? '\n' : '');
   }
 
   root.CockpitCore = {
     makeId,
+    setSessionContext,
+    clearAllRecords,
     logEvent,
     saveFeedback,
     seedInitialFeedback,

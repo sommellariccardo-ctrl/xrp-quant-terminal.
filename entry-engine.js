@@ -1,11 +1,11 @@
-/* XRP Quant Terminal — Structural Entry Diagnostics v0.2.0
- * Read-only analysis of confirmed XRP 1h/15m structure and 5m reaction candles.
- * OBSERVE_ONLY: never authorizes, blocks, or routes a trade.
+/* XRP Quant Terminal — Structural Entry Gate v0.3.0
+ * Analyses confirmed XRP 1h/15m structure and 5m reaction candles.
+ * Returns an authorization verdict for the application; never routes or executes orders.
  */
 (function (root) {
   'use strict';
 
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   const MODE = 'OBSERVE_ONLY';
   const TF_1H = '60';
   const TF_15M = '15';
@@ -96,32 +96,35 @@
     return { direction: 'MIXED', status: 'NO_COHERENT_HH_HL_OR_LH_LL', swingHighs: swing.highs.length, swingLows: swing.lows.length };
   }
 
-  function analyseFifteenMinute(candles, price, asOfTime = null) {
-    const data = candles.slice(-192);
-    if (data.length < 36) return unavailable15('INSUFFICIENT_DATA', data.length);
+  function analyseStructureEnvelope(candles, price, asOfTime, intervalSeconds, timeframe, minCandles, maxWindow) {
+    const data = candles.slice(-maxWindow);
+    const unavailable = status => ({ regime: 'UNKNOWN', status, timeframe, sampleCandles: data.length,
+      location: 'UNKNOWN', upperTouches: 0, lowerTouches: 0 });
+    if (data.length < minCandles) return unavailable('INSUFFICIENT_DATA');
     const rangeAtr = atr(data);
-    if (!(rangeAtr > 0)) return unavailable15('ATR_UNAVAILABLE', data.length);
+    if (!(rangeAtr > 0)) return unavailable('ATR_UNAVAILABLE');
     const swing = pivots(data, 2);
     const highPoints = swing.highs.slice(-8), lowPoints = swing.lows.slice(-8);
     if (highPoints.length < 3 || lowPoints.length < 3) {
-      return { ...unavailable15('INSUFFICIENT_SWING_TOUCHES', data.length), swingHighs: swing.highs.length, swingLows: swing.lows.length };
+      return { ...unavailable('INSUFFICIENT_SWING_TOUCHES'), swingHighs: swing.highs.length, swingLows: swing.lows.length };
     }
     const upperFit = linearFit(highPoints), lowerFit = linearFit(lowPoints);
-    if (!upperFit || !lowerFit) return unavailable15('CHANNEL_FIT_FAILED', data.length);
+    if (!upperFit || !lowerFit) return unavailable('CHANNEL_FIT_FAILED');
     const lastIndex = data.length - 1;
     const asOfSeconds = asOfTime === null || asOfTime === undefined ? null : asSeconds(asOfTime);
-    const lastClosedAt = data.at(-1).time + 900;
-    const projectionBars = asOfSeconds === null ? 0 : Math.max(0, Math.min(1, (asOfSeconds - lastClosedAt) / 900));
+    const lastClosedAt = data.at(-1).time + intervalSeconds;
+    const projectionBars = asOfSeconds === null ? 0 : Math.max(0, Math.min(1, (asOfSeconds - lastClosedAt) / intervalSeconds));
     const projectionIndex = lastIndex + projectionBars;
     const upper = upperFit.predict(projectionIndex), lower = lowerFit.predict(projectionIndex);
     const width = upper - lower;
-    if (!(Number.isFinite(width) && width > rangeAtr * 0.8)) return unavailable15('INVALID_OR_NARROW_CHANNEL', data.length);
+    if (!(Number.isFinite(width) && width > rangeAtr * 0.8)) return unavailable('INVALID_OR_NARROW_CHANNEL');
 
     const tolerance = Math.max(rangeAtr * 0.55, width * 0.12);
-    const upperTouches = highPoints.filter(p => Math.abs(p.price - upperFit.predict(p.index)) <= tolerance).length;
-    const lowerTouches = lowPoints.filter(p => Math.abs(p.price - lowerFit.predict(p.index)) <= tolerance).length;
+    const upperTouches = highPoints.filter(point => Math.abs(point.price - upperFit.predict(point.index)) <= tolerance).length;
+    const lowerTouches = lowPoints.filter(point => Math.abs(point.price - lowerFit.predict(point.index)) <= tolerance).length;
     if (upperTouches < 3 || lowerTouches < 3) {
-      return { ...unavailable15('INSUFFICIENT_BOUNDARY_TOUCHES', data.length), upper, lower, width, upperTouches, lowerTouches, swingHighs: swing.highs.length, swingLows: swing.lows.length };
+      return { ...unavailable('INSUFFICIENT_BOUNDARY_TOUCHES'), upper, lower, width,
+        upperTouches, lowerTouches, swingHighs: swing.highs.length, swingLows: swing.lows.length };
     }
 
     const meanSlope = (upperFit.slope + lowerFit.slope) / 2;
@@ -145,7 +148,7 @@
     else if (locationRatio >= 0.75) location = 'UPPER_EDGE';
 
     return {
-      regime, status: 'STRUCTURE_DETECTED', timeframe: TF_15M, sampleCandles: data.length,
+      regime, status: 'STRUCTURE_DETECTED', timeframe, sampleCandles: data.length,
       upper: round(upper), lower: round(lower), width: round(width), atr: round(rangeAtr),
       upperSlope: round(upperFit.slope), lowerSlope: round(lowerFit.slope),
       upperMoveAtr: round(upperMoveAtr), lowerMoveAtr: round(lowerMoveAtr),
@@ -155,40 +158,82 @@
     };
   }
 
-  function unavailable15(status, sampleCandles) {
-    return { regime: 'UNKNOWN', status, timeframe: TF_15M, sampleCandles, location: 'UNKNOWN', upperTouches: 0, lowerTouches: 0 };
+  function analyseFifteenMinute(candles, price, asOfTime = null) {
+    return analyseStructureEnvelope(candles, price, asOfTime, 900, TF_15M, 36, 192);
+  }
+
+  function analyseHourlyStructure(candles, price, asOfTime = null) {
+    return analyseStructureEnvelope(candles, price, asOfTime, 3600, TF_1H, 48, 120);
   }
 
   function makeAdvisory(hourly, fifteen) {
     const result = { action: 'WAIT', allowedSides: [], reasonCodes: [] };
-    if (fifteen.status !== 'STRUCTURE_DETECTED') { result.reasonCodes.push('M15_STRUCTURE_UNAVAILABLE'); return result; }
-    if (fifteen.regime === 'COMPLEX') { result.reasonCodes.push('M15_STRUCTURE_COMPLEX'); return result; }
+    if (hourly.status !== 'STRUCTURE_DETECTED') {
+      result.reasonCodes.push('H1_STRUCTURE_UNAVAILABLE');
+      return result;
+    }
+    if (fifteen.status !== 'STRUCTURE_DETECTED') {
+      result.reasonCodes.push('M15_STRUCTURE_UNAVAILABLE');
+      return result;
+    }
+    if (hourly.regime === 'COMPLEX' || fifteen.regime === 'COMPLEX') {
+      result.reasonCodes.push('MULTI_TF_STRUCTURE_COMPLEX');
+      return result;
+    }
 
-    if (fifteen.regime === 'RISING_CHANNEL') {
-      if (hourly.direction === 'UNKNOWN') { result.reasonCodes.push('H1_STRUCTURE_UNAVAILABLE'); return result; }
-      if (hourly.direction === 'DOWN') { result.reasonCodes.push('H1_M15_DIRECTION_CONFLICT'); return result; }
-      if (fifteen.location === 'LOWER_EDGE') {
-        result.action = 'LONG_PULLBACK_ZONE'; result.allowedSides = ['LONG']; result.reasonCodes.push('RISING_CHANNEL_LOWER_EDGE');
-      } else result.reasonCodes.push('WAIT_FOR_LOWER_CHANNEL_EDGE');
+    // A trade must be taken at a real boundary on BOTH timeframes. Being merely
+    // bullish/bearish on 5m or sitting outside either channel is never sufficient.
+    const longAtBothEdges = hourly.location === 'LOWER_EDGE' && fifteen.location === 'LOWER_EDGE';
+    const shortAtBothEdges = hourly.location === 'UPPER_EDGE' && fifteen.location === 'UPPER_EDGE';
+
+    if (hourly.regime === 'RANGE') {
+      if (fifteen.regime !== 'RANGE') {
+        result.reasonCodes.push('H1_RANGE_M15_NOT_RANGE');
+        return result;
+      }
+      if (longAtBothEdges) {
+        result.action = 'LONG_RANGE_EDGE'; result.allowedSides = ['LONG'];
+        result.reasonCodes.push('H1_M15_RANGE_LOWER_EDGE');
+      } else if (shortAtBothEdges) {
+        result.action = 'SHORT_RANGE_EDGE'; result.allowedSides = ['SHORT'];
+        result.reasonCodes.push('H1_M15_RANGE_UPPER_EDGE');
+      } else {
+        if (hourly.location === 'BELOW_RANGE' || hourly.location === 'ABOVE_RANGE' ||
+            fifteen.location === 'BELOW_RANGE' || fifteen.location === 'ABOVE_RANGE') result.reasonCodes.push('PRICE_OUTSIDE_CONFIRMED_RANGE');
+        else result.reasonCodes.push('WAIT_FOR_SAME_RANGE_EDGE_ON_H1_M15');
+      }
       return result;
     }
-    if (fifteen.regime === 'FALLING_CHANNEL') {
-      if (hourly.direction === 'UNKNOWN') { result.reasonCodes.push('H1_STRUCTURE_UNAVAILABLE'); return result; }
-      if (hourly.direction === 'UP') { result.reasonCodes.push('H1_M15_DIRECTION_CONFLICT'); return result; }
-      if (fifteen.location === 'UPPER_EDGE') {
-        result.action = 'SHORT_REJECTION_ZONE'; result.allowedSides = ['SHORT']; result.reasonCodes.push('FALLING_CHANNEL_UPPER_EDGE');
-      } else result.reasonCodes.push('WAIT_FOR_UPPER_CHANNEL_EDGE');
+
+    if (hourly.regime === 'RISING_CHANNEL') {
+      if (hourly.direction !== 'UP') { result.reasonCodes.push('H1_RISING_CHANNEL_NOT_CONFIRMED_BY_SWINGS'); return result; }
+      if (!['RISING_CHANNEL', 'RANGE'].includes(fifteen.regime)) { result.reasonCodes.push('M15_DIRECTION_CONFLICT_WITH_H1_UP'); return result; }
+      if (longAtBothEdges) {
+        result.action = 'LONG_PULLBACK_ZONE'; result.allowedSides = ['LONG'];
+        result.reasonCodes.push('H1_M15_ALIGNED_LOWER_EDGE');
+      } else {
+        if (hourly.location === 'BELOW_RANGE' || hourly.location === 'ABOVE_RANGE' ||
+            fifteen.location === 'BELOW_RANGE' || fifteen.location === 'ABOVE_RANGE') result.reasonCodes.push('PRICE_OUTSIDE_H1_OR_M15_CHANNEL');
+        else result.reasonCodes.push('WAIT_FOR_H1_AND_M15_LOWER_EDGE');
+      }
       return result;
     }
-    if (fifteen.regime === 'RANGE') {
-      // A confirmed flat range is tradable from either edge; hourly direction does not veto
-      // the counter-side edge. The 5m rejection trigger must still confirm the reaction.
-      if (fifteen.location === 'LOWER_EDGE') { result.action = 'LONG_RANGE_EDGE'; result.allowedSides = ['LONG']; result.reasonCodes.push('M15_RANGE_LOWER_EDGE'); }
-      else if (fifteen.location === 'UPPER_EDGE') { result.action = 'SHORT_RANGE_EDGE'; result.allowedSides = ['SHORT']; result.reasonCodes.push('M15_RANGE_UPPER_EDGE'); }
-      else result.reasonCodes.push('WAIT_FOR_RANGE_BOUNDARY');
+
+    if (hourly.regime === 'FALLING_CHANNEL') {
+      if (hourly.direction !== 'DOWN') { result.reasonCodes.push('H1_FALLING_CHANNEL_NOT_CONFIRMED_BY_SWINGS'); return result; }
+      if (!['FALLING_CHANNEL', 'RANGE'].includes(fifteen.regime)) { result.reasonCodes.push('M15_DIRECTION_CONFLICT_WITH_H1_DOWN'); return result; }
+      if (shortAtBothEdges) {
+        result.action = 'SHORT_REJECTION_ZONE'; result.allowedSides = ['SHORT'];
+        result.reasonCodes.push('H1_M15_ALIGNED_UPPER_EDGE');
+      } else {
+        if (hourly.location === 'BELOW_RANGE' || hourly.location === 'ABOVE_RANGE' ||
+            fifteen.location === 'BELOW_RANGE' || fifteen.location === 'ABOVE_RANGE') result.reasonCodes.push('PRICE_OUTSIDE_H1_OR_M15_CHANNEL');
+        else result.reasonCodes.push('WAIT_FOR_H1_AND_M15_UPPER_EDGE');
+      }
       return result;
     }
-    result.reasonCodes.push('M15_REGIME_NOT_ACTIONABLE');
+
+    result.reasonCodes.push('H1_REGIME_NOT_ACTIONABLE');
     return result;
   }
 
@@ -269,6 +314,34 @@
     return candidate;
   }
 
+  function authorizeSignal(snapshot, side) {
+    const result = { authorized: false, side: side || null, reasonCodes: [] };
+    if (!snapshot) { result.reasonCodes.push('STRUCTURE_SNAPSHOT_MISSING'); return result; }
+    if (!['LONG', 'SHORT'].includes(side)) { result.reasonCodes.push('SIGNAL_SIDE_WAIT'); return result; }
+    const candidate = snapshot.candidate || {};
+    const trigger = snapshot.fiveMinuteTrigger || {};
+    if (candidate.action !== 'STRUCTURAL_ENTRY_CANDIDATE' || candidate.confirmed !== true) {
+      result.reasonCodes.push('STRUCTURAL_CANDIDATE_NOT_CONFIRMED');
+      result.reasonCodes.push(...(candidate.reasonCodes || []));
+      return result;
+    }
+    if (candidate.side !== side) { result.reasonCodes.push('VARIANT_C_STRUCTURE_SIDE_MISMATCH'); return result; }
+    if (trigger.confirmed !== true || trigger.side !== side) { result.reasonCodes.push('5M_REACTION_NOT_CONFIRMED'); return result; }
+    const h1 = snapshot.higherTimeframe || {}, m15 = snapshot.fifteenMinute || {};
+    if (h1.status !== 'STRUCTURE_DETECTED' || m15.status !== 'STRUCTURE_DETECTED') {
+      result.reasonCodes.push('H1_M15_STRUCTURE_NOT_CONFIRMED'); return result;
+    }
+    if (side === 'LONG' && (h1.location !== 'LOWER_EDGE' || m15.location !== 'LOWER_EDGE')) {
+      result.reasonCodes.push('LONG_NOT_AT_BOTH_LOWER_EDGES'); return result;
+    }
+    if (side === 'SHORT' && (h1.location !== 'UPPER_EDGE' || m15.location !== 'UPPER_EDGE')) {
+      result.reasonCodes.push('SHORT_NOT_AT_BOTH_UPPER_EDGES'); return result;
+    }
+    result.authorized = true;
+    result.reasonCodes.push('H1_M15_EDGE_AND_5M_REACTION_CONFIRMED');
+    return result;
+  }
+
   function advanceConfirmedPersistence(state, candle, side, strictSide, spreadOK, required = 3, intervalMs = 300000) {
     const previous = state && typeof state === 'object' ? state : { side: 'WAIT', count: 0, armed: false, lastClosed: 0 };
     const next = { side: previous.side || 'WAIT', count: Number(previous.count) || 0, armed: previous.armed === true, lastClosed: Number(previous.lastClosed) || 0 };
@@ -293,15 +366,19 @@
     const h1 = normaliseCandles(candles1h, 3600, asOfTime);
     const m15 = normaliseCandles(candles15m, 900, asOfTime);
     const m5 = normaliseCandles(candles5m, 300, asOfTime);
-    const hourly = { timeframe: TF_1H, ...trendFromHourly(h1), sampleCandles: h1.length, lastClosedCandleTime: h1.at(-1)?.time ?? null };
+    const hourlyTrend = trendFromHourly(h1);
+    const hourlyStructure = analyseHourlyStructure(h1, referencePrice, asOfTime);
+    const hourly = { ...hourlyTrend, ...hourlyStructure, timeframe: TF_1H,
+      direction: hourlyTrend.direction, trendStatus: hourlyTrend.status,
+      sampleCandles: h1.length, lastClosedCandleTime: h1.at(-1)?.time ?? null };
     const fifteen = analyseFifteenMinute(m15, referencePrice, asOfTime);
     const advisory = makeAdvisory(hourly, fifteen);
     const side = advisory.allowedSides[0] || null;
     const fiveMinuteTrigger = analyseFiveMinuteTrigger(m5, side, fifteen, asOfTime);
     const candidate = makeCandidate(advisory, fiveMinuteTrigger);
-    return {
-      schema: 'xrp-quant-structure-diagnostics/v2', engineVersion: VERSION, mode: MODE,
-      ready: fifteen.status === 'STRUCTURE_DETECTED' && (fifteen.regime === 'RANGE' || hourly.direction !== 'UNKNOWN'),
+    const snapshot = {
+      schema: 'xrp-quant-structure-diagnostics/v3', engineVersion: VERSION, mode: MODE,
+      ready: hourly.status === 'STRUCTURE_DETECTED' && fifteen.status === 'STRUCTURE_DETECTED',
       higherTimeframe: hourly, fifteenMinute: fifteen, advisory, fiveMinuteTrigger, candidate,
       dataQuality: {
         confirmed1hCandles: h1.length, confirmed15mCandles: m15.length, confirmed5mCandles: m5.length,
@@ -309,8 +386,10 @@
         decisionTime: asOfTime === null ? null : asSeconds(asOfTime)
       }
     };
+    snapshot.authorization = { LONG: authorizeSignal(snapshot, 'LONG'), SHORT: authorizeSignal(snapshot, 'SHORT') };
+    return snapshot;
   }
 
-  root.EntryEngine = Object.freeze({ analyze, normaliseCandles, pivots, advanceConfirmedPersistence, version: VERSION, mode: MODE });
+  root.EntryEngine = Object.freeze({ analyze, normaliseCandles, pivots, authorizeSignal, advanceConfirmedPersistence, version: VERSION, mode: MODE });
   if (typeof module !== 'undefined' && module.exports) module.exports = root.EntryEngine;
 })(typeof window !== 'undefined' ? window : globalThis);

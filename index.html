@@ -168,7 +168,7 @@
 <div class="row"><span>Conferma candela</span><b id="hybridClose" class="a">IN ATTESA</b></div>
 <div class="row"><span>Spread gate</span><b id="hybridSpread">—</b></div>
 <div class="row"><span>Persistenza trigger</span><b id="hybridPersistence">0 / 3</b></div>
-<div class="notice">Preview informativo: il conteggio di persistenza usa soltanto chiusure 5m confermate e consecutive. Questo pannello non autorizza né blocca aperture. La variante C continua a seguire il percorso BOT attuale; il nuovo motore strutturale è in OBSERVE ONLY.</div>
+<div class="notice">Preview informativo: il conteggio di persistenza usa soltanto chiusure 5m confermate e consecutive. Da solo non autorizza un ingresso: il BOT richiede anche il gate strutturale H1/M15 e la reazione 5m confermata.</div>
 </div><div class="section" id="structureDiagnostics"><h2>MARKET STRUCTURE ENGINE · 1H / 15M / 5M TRIGGER</h2>
 <div class="row"><span>Regime 1h</span><b id="structureH1">IN ATTESA</b></div>
 <div class="row"><span>Struttura 15m</span><b id="structureM15">IN ATTESA</b></div>
@@ -177,12 +177,13 @@
 <div class="row"><span>Zona strutturale</span><b id="structureAdvice">WAIT</b></div>
 <div class="row"><span>Trigger 5m</span><b id="structureTrigger">IN ATTESA</b></div>
 <div class="row"><span>Candidato strutturale</span><b id="structureCandidate">WAIT</b></div>
+<div class="row"><span>Gate ingressi BOT</span><b id="structureAuthorization">BLOCCATO · attendo struttura</b></div>
 <div class="row"><span>Motivazione</span><b id="structureReason">In attesa di candele chiuse 1h/15m/5m</b></div>
-<div class="notice">BUILD TEMPORANEA · OBSERVE ONLY. Il motore usa soltanto candele 1h/15m/5m confermate: la posizione nel canale o range individua la zona, ma il candidato compare solo dopo una reazione 5m chiusa. Nessun dato strutturale autorizza, blocca o modifica i trade automatici.</div>
+<div class="notice">BUILD TEMPORANEA · GATE STRUTTURALE ATTIVO. Un ingresso BOT richiede contesto 1h e 15m confermato, prezzo al bordo coerente su entrambi e reazione 5m chiusa. Se manca un solo requisito, Variant C viene registrata ma l'apertura PAPER viene bloccata. Le entrate manuali restano separate.</div>
 </div>
 <div class="section"><h2>CONTRIBUTI AL PUNTEGGIO</h2><div class="row"><span>Trend EMA 9/21</span><b id="cTrend">—</b></div><div class="row"><span>Momentum · ROC 6</span><b id="cMomentum">—</b></div><div class="row"><span>RSI 14</span><b id="cRsi">—</b></div><div class="row"><span>Relative volume</span><b id="cVolume">—</b></div><div class="row"><span>BTC direction</span><b id="cBtc">—</b></div><div class="row"><span>Efficiency ratio</span><b id="cEr">—</b></div><div class="notice" id="signalReason">Motivazione in attesa dei dati.</div></div>
 <div class="section"><h2>ADAPTIVE EXIT ENGINE · SHADOW MODE</h2>
-<div class="notice">Simulazione automatica sulle conferme della variante C. Nessun ordine reale. Il motore distingue Momentum Exit e Natural Swing Exit, protegge il profitto con trailing stop e registra chiusure parziali e segnali opposti.</div>
+<div class="notice">Simulazione PAPER automatica soltanto quando Variant C supera il gate strutturale H1/M15/5m. Nessun ordine reale. Il motore distingue Momentum Exit e Natural Swing Exit, protegge il profitto con trailing stop e registra chiusure parziali e segnali opposti.</div>
 <div class="row"><span>Shadow position</span><b id="exitPositionState" class="a">IN ATTESA</b></div>
 <div class="row"><span>Direzione / ingresso</span><b id="exitEntry">—</b></div><div class="row"><span>Leva / notional</span><b id="exitLeverage">—</b></div><div class="row"><span>Margine usato / rischio stop</span><b id="exitMarginRisk">—</b></div>
 <div class="row"><span>Modalità di gestione</span><b id="exitMode">—</b></div>
@@ -202,6 +203,12 @@
 <section id="journal" class="panel hidden">
 <div class="section">
  <div class="row"><div><h2 style="margin:0">TRADE JOURNAL · PAPER</h2><div class="small">Mostra soltanto posizioni realmente aperte dal simulatore o inserite manualmente. I segnali grezzi restano archiviati separatamente.</div></div><b class="status">NO REAL ORDERS</b></div>
+ <div class="journal-summary" style="margin-top:9px">
+  <div class="label">SESSIONE DATI CORRENTE</div><strong id="journalSessionInfo" style="font-size:13px">INIZIALIZZAZIONE…</strong>
+  <div class="journal-muted">I record sono etichettati con build e sessione. Il comando crea prima un backup JSON (inclusi i disegni manuali del grafico) e poi svuota segnali, trade chiusi, audit, feedback, strutture AEE e annotazioni locali del chart. Un’eventuale posizione PAPER ancora aperta e le impostazioni restano intatte.</div>
+  <div class="journal-actions"><button class="btn" id="journalResetAll" style="background:#633044;border-color:#98516b">Nuova sessione · Backup e cancella archivi</button></div>
+  <div id="journalResetStatus" class="journal-muted" role="status" aria-live="polite"></div>
+ </div>
  <div class="journal-summary-grid">
   <div class="journal-summary"><div class="label">P&L NETTO CHIUSO</div><strong id="journalClosedPnl">—</strong><div class="journal-muted" id="journalClosedRoi">ROI —</div></div>
   <div class="journal-summary"><div class="label">P&L NETTO APERTO</div><strong id="journalOpenPnl">—</strong><div class="journal-muted" id="journalOpenRoi">ROI —</div></div>
@@ -242,7 +249,7 @@
 
 
 <span id="trend" hidden></span>
-<div class="foot">XRP QUANT TERMINAL · BUILD 0.9.11-TEMP STRUCTURE OBSERVE · SHADOW ONLY</div></main>
+<div class="foot">XRP QUANT TERMINAL · BUILD 0.9.13-TEMP SESSION JOURNAL CONTROL · SHADOW ONLY</div></main>
 <script src="./chart-engine.js"></script>
 <script src="./entry-engine.js"></script>
 <script src="./cockpit-core.js"></script>
@@ -269,6 +276,15 @@ function atr(a){if(a.length<15)return null;let t=[];for(let i=1;i<a.length;i++){
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function predictability(closes,candles){if(closes.length<30)return {score:0,er:0,coh:0,reg:0};let n=20,net=Math.abs(closes.at(-1)-closes.at(-1-n)),path=0;for(let i=closes.length-n;i<closes.length;i++)path+=Math.abs(closes[i]-closes[i-1]);let er=path?net/path:0,diffs=[];for(let i=closes.length-n;i<closes.length;i++)diffs.push(closes[i]-closes[i-1]);let same=diffs.filter(x=>Math.sign(x)===Math.sign(diffs[diffs.length-1])&&Math.abs(x)>0).length,coh=same/n,trs=[];for(let i=candles.length-20;i<candles.length;i++){let z=candles[i],pr=candles[i-1];trs.push(Math.max(+z[2]- +z[3],Math.abs(+z[2]- +pr[4]),Math.abs(+z[3]- +pr[4])))}let mean=trs.reduce((a,b)=>a+b,0)/trs.length,sd=Math.sqrt(trs.reduce((a,b)=>a+(b-mean)**2,0)/trs.length),reg=mean?clamp(1-sd/mean,0,1):0;return {score:Math.round(100*(.45*er+.35*coh+.20*reg)),er,coh,reg}}
 
+const BUILD_VERSION='0.9.13-TEMP';
+const DATA_SESSION_KEY='xrpQuantDataSessionV0913';
+function makeDataSession(){const d=new Date();return{buildVersion:BUILD_VERSION,sessionId:window.CockpitCore?.makeId('RUN')||('RUN-'+Date.now()),sessionDate:d.toISOString().slice(0,10),sessionStartedAt:d.getTime()};}
+function loadDataSession(){try{const saved=JSON.parse(localStorage.getItem(DATA_SESSION_KEY)||'null'),today=new Date().toISOString().slice(0,10);if(saved&&saved.buildVersion===BUILD_VERSION&&saved.sessionDate===today&&saved.sessionId)return saved;}catch(e){}const next=makeDataSession();try{localStorage.setItem(DATA_SESSION_KEY,JSON.stringify(next));}catch(e){}return next;}
+let dataSession=loadDataSession();
+if(window.CockpitCore?.setSessionContext)CockpitCore.setSessionContext(dataSession);
+function beginNewDataSession(){dataSession=makeDataSession();try{localStorage.setItem(DATA_SESSION_KEY,JSON.stringify(dataSession));}catch(e){}CockpitCore?.setSessionContext?.(dataSession);renderDataSessionInfo();}
+function renderDataSessionInfo(){const el=$('journalSessionInfo');if(el&&dataSession)el.textContent=`${dataSession.buildVersion} · ${dataSession.sessionDate} · ${dataSession.sessionId}`;}
+let journalResetInProgress=false;
 const LOG_KEY='xrpQuantSignalLog_v06';
 const HORIZONS=[1,2,3,6,12];
 let signalLog=[];
@@ -277,19 +293,21 @@ function persistLog(){try{localStorage.setItem(LOG_KEY,JSON.stringify(signalLog.
 function signedBps(side,entry,exit){let raw=(exit-entry)/entry*10000;return side==='SHORT'?-raw:raw;}
 function strategyPick(long,short,threshold,margin){if(long>=threshold&&long-short>=margin)return 'LONG';if(short>=threshold&&short-long>=margin)return 'SHORT';return 'WAIT';}
 function renderTechnicalSignalArchive(){
- $('logCount').textContent=signalLog.length;
+ const sessionSignals=signalLog.filter(ev=>ev.sessionId===dataSession.sessionId);
+ $('logCount').textContent=sessionSignals.length;
+ $('storageState').textContent=`${BUILD_VERSION} · ${dataSession.sessionDate}`;
  const names={1:'h1',2:'h2',3:'h3',6:'h6',12:'h12'};
  for(const n of HORIZONS){
-  let vals=[];for(const ev of signalLog){for(const variant of ['A','B','C']){let side=ev.variants?.[variant];let out=ev.outcomes?.[n]?.[variant];if(side&&side!=='WAIT'&&out&&Number.isFinite(out.bps))vals.push({bps:out.bps,side});}}
+  let vals=[];for(const ev of sessionSignals){for(const variant of ['A','B','C']){let side=ev.variants?.[variant];let out=ev.outcomes?.[n]?.[variant];if(side&&side!=='WAIT'&&out&&Number.isFinite(out.bps))vals.push({bps:out.bps,side});}}
   let wins=vals.filter(x=>x.bps>0).length,avg=vals.length?vals.reduce((a,x)=>a+x.bps,0)/vals.length:0;
   $(names[n]).textContent=vals.length?`${vals.length} esiti · ${(wins/vals.length*100).toFixed(1)}% positivi · media ${avg.toFixed(1)} bps`:'In raccolta';
  }
  for(const v of ['A','B','C']){
-  let vals=[];for(const ev of signalLog){for(const n of HORIZONS){let o=ev.outcomes?.[n]?.[v];if(o&&Number.isFinite(o.bps))vals.push(o.bps);}}
+  let vals=[];for(const ev of sessionSignals){for(const n of HORIZONS){let o=ev.outcomes?.[n]?.[v];if(o&&Number.isFinite(o.bps))vals.push(o.bps);}}
   let wins=vals.filter(x=>x>0).length,avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;
   $('strat'+v).textContent=vals.length?`${vals.length} esiti · ${(wins/vals.length*100).toFixed(1)}% win · ${avg.toFixed(1)} bps medi`:'In raccolta';
  }
- let recent=signalLog.slice(-12).reverse();
+ let recent=sessionSignals.slice(-12).reverse();
  if($('signalRows'))$('signalRows').innerHTML=recent.length?recent.map(ev=>`<div class="row"><span>${new Date(ev.time).toLocaleString('it-IT')} · ${ev.variants.A}/${ev.variants.B}/${ev.variants.C}</span><b>${ev.long}/${ev.short}</b></div>`).join(''):'In attesa della prima candela chiusa…';
 }
 
@@ -318,7 +336,7 @@ function createTradeJournalCard(t,{open=false}={}){
  const pnl=document.createElement('div');pnl.className='pnl-hero';const pnlCol=document.createElement('div');const pnlLabel=document.createElement('div');pnlLabel.className='label';pnlLabel.textContent=open?'P&L LORDO PROVVISORIO':'P&L NETTO A CHIUSURA · TASSE INCLUSE';const pnlNum=document.createElement('strong');const pnlValue=open?positionNetMetrics(t,positionMarkForPnl(t)).netPnlUsdt:tradeNetPnl(t);pnlNum.textContent=fmtPnl(pnlValue);pnlNum.className=Number.isFinite(pnlValue)?(pnlValue>=0?'g':'r'):'a';pnlCol.append(pnlLabel,pnlNum);const roiCol=document.createElement('div');const roiLabel=document.createElement('div');roiLabel.className='label';roiLabel.textContent='ROI MARGINE';const roiNum=document.createElement('div');const roiValue=open?positionNetMetrics(t,positionMarkForPnl(t)).roiOnMarginPct:tradeRoi(t);roiNum.className='roi '+(Number.isFinite(roiValue)?(roiValue>=0?'g':'r'):'a');roiNum.textContent=fmtPct(roiValue);roiCol.append(roiLabel,roiNum);pnl.append(pnlCol,roiCol);card.append(pnl);
  const grid=document.createElement('div');grid.className='journal-detail-grid';
  const entry=Number(t.entry),exit=Number(t.averageExit??t.exit);
- addJournalDetail(grid,'Entry',Number.isFinite(entry)?entry.toFixed(5):'N/D');
+ addJournalDetail(grid,'Build',t.buildVersion||'LEGACY / N.D.');addJournalDetail(grid,'Sessione',`${t.sessionDate||'N/D'} · ${t.sessionId||'LEGACY'}`);addJournalDetail(grid,'Entry',Number.isFinite(entry)?entry.toFixed(5):'N/D');
  addJournalDetail(grid,open?'Last price':'Prezzo uscita medio',open?(Number.isFinite(currentObservedPrice())?currentObservedPrice().toFixed(5):'N/D'):(Number.isFinite(exit)?exit.toFixed(5):'N/D'));
  addJournalDetail(grid,'Leva',Number.isFinite(Number(t.leverage))?`${t.leverage}x`:'N/D');
  addJournalDetail(grid,'Margine iniziale',Number.isFinite(Number(t.positionMarginUsdt))?`${Number(t.positionMarginUsdt).toFixed(4)} USDT`:'N/D');
@@ -348,8 +366,8 @@ function createTradeJournalCard(t,{open=false}={}){
 }
 function renderTradeJournal(){
  const openHost=$('journalOpenTrades'),closedHost=$('journalClosedTrades');if(!openHost||!closedHost)return;
- if(window.ChartCockpit?.setTradeMarkers){const markerTrades=[...shadowTrades,...(shadowPosition?[shadowPosition]:[])].filter(t=>isAutoTrade(t));ChartCockpit.setTradeMarkers(markerTrades.map(t=>({id:t.id,side:t.side,entry:Number(t.entry),entryTime:t.entryTime,origin:t.origin||'BOT_SIGNAL_C'})));}
- const trades=shadowTrades.slice();const closedPnl=trades.reduce((s,t)=>s+(Number.isFinite(tradeNetPnl(t))?tradeNetPnl(t):0),0);const closedMargins=trades.reduce((s,t)=>s+(Number.isFinite(tradeMargin(t))?tradeMargin(t):0),0);const wins=trades.filter(t=>Number.isFinite(tradeNetPnl(t))&&tradeNetPnl(t)>0);const losses=trades.filter(t=>Number.isFinite(tradeNetPnl(t))&&tradeNetPnl(t)<0);const grossWins=wins.reduce((s,t)=>s+tradeNetPnl(t),0);const grossLoss=Math.abs(losses.reduce((s,t)=>s+tradeNetPnl(t),0));const pf=grossLoss>0?grossWins/grossLoss:(grossWins>0?Infinity:NaN);
+ if(window.ChartCockpit?.setTradeMarkers){const markerTrades=[...shadowTrades.filter(t=>t.sessionId===dataSession.sessionId),...(shadowPosition?[shadowPosition]:[])].filter(t=>isAutoTrade(t));const markers=markerTrades.flatMap(t=>Array.isArray(t.tranches)&&t.tranches.length?t.tranches.map((tr,i)=>({id:`${t.id}:${tr.eventId||i}`,side:tr.side||t.side,entry:Number(tr.entry),entryTime:tr.entryTime??t.entryTime,entryCandleTime:tr.entryCandleTime??(Number(tr.entryTime??t.entryTime)-300000),origin:t.origin||'BOT_SIGNAL_C'})):[{id:t.id,side:t.side,entry:Number(t.entry),entryTime:t.entryTime,entryCandleTime:t.entryCandleTime??(Number(t.entryTime)-300000),origin:t.origin||'BOT_SIGNAL_C'}]);ChartCockpit.setTradeMarkers(markers);}
+ const trades=shadowTrades.filter(t=>t.sessionId===dataSession.sessionId);const closedPnl=trades.reduce((s,t)=>s+(Number.isFinite(tradeNetPnl(t))?tradeNetPnl(t):0),0);const closedMargins=trades.reduce((s,t)=>s+(Number.isFinite(tradeMargin(t))?tradeMargin(t):0),0);const wins=trades.filter(t=>Number.isFinite(tradeNetPnl(t))&&tradeNetPnl(t)>0);const losses=trades.filter(t=>Number.isFinite(tradeNetPnl(t))&&tradeNetPnl(t)<0);const grossWins=wins.reduce((s,t)=>s+tradeNetPnl(t),0);const grossLoss=Math.abs(losses.reduce((s,t)=>s+tradeNetPnl(t),0));const pf=grossLoss>0?grossWins/grossLoss:(grossWins>0?Infinity:NaN);
  const openMetrics=shadowPosition?positionNetMetrics(shadowPosition,positionMarkForPnl(shadowPosition)):null;const openPnl=shadowPosition?(openMetrics&&Number.isFinite(openMetrics.netPnlUsdt)?openMetrics.netPnlUsdt:NaN):0;const totalPnl=Number.isFinite(openPnl)?closedPnl+openPnl:NaN;const totalMargin=closedMargins+(shadowPosition&&Number.isFinite(Number(shadowPosition.positionMarginUsdt))?Number(shadowPosition.positionMarginUsdt):0);const closedRoi=closedMargins>0?closedPnl/closedMargins*100:NaN;const openRoi=openMetrics?.roiOnMarginPct;const totalRoi=totalMargin>0?totalPnl/totalMargin*100:NaN;
  const auto=trades.filter(isAutoTrade),manual=trades.filter(t=>!isAutoTrade(t));const activeAuto=shadowPosition&&isAutoTrade(shadowPosition)?1:0,activeManual=shadowPosition&&!isAutoTrade(shadowPosition)?1:0;$('journalClosedPnl').textContent=fmtPnl(closedPnl);$('journalClosedPnl').className='';$('journalClosedPnl').style.color=closedPnl>=0?'var(--g)':'var(--r)';const uncertified=trades.filter(t=>t.outcomeCertifiable===false).length;$('journalClosedRoi').textContent=`ROI ponderato ${fmtPct(closedRoi)} · ${trades.length} chiusi · ${uncertified} non certificabili esclusi`;
  $('journalOpenPnl').textContent=shadowPosition?fmtPnl(openPnl):'0.00000 USDT';$('journalOpenPnl').style.color=Number.isFinite(openPnl)?(openPnl>=0?'var(--g)':'var(--r)'):'var(--a)';$('journalOpenRoi').textContent=shadowPosition?(Number.isFinite(openPnl)?`ROI attuale ${fmtPct(openRoi)}`:'Prezzo non fresco · P&L non ricalcolato'):'Nessuna posizione aperta';
@@ -365,8 +383,8 @@ let lastLoggedCandleTime=0;
 let cockpitRefreshTimer=null;
 function scheduleCockpitRefresh(){if(cockpitRefreshTimer!==null)return;cockpitRefreshTimer=setTimeout(()=>{cockpitRefreshTimer=null;if(typeof refreshCockpit==='function')refreshCockpit();},300);}
 function logCockpitEvent(event){
- if(!window.CockpitCore)return;
- window.CockpitCore.logEvent(event).then(scheduleCockpitRefresh).catch(err=>{const el=$('auditStorageState');if(el)el.textContent='ERRORE ARCHIVIO';console.warn('Cockpit audit write failed:',err);});
+ if(!window.CockpitCore||journalResetInProgress)return;
+ window.CockpitCore.logEvent({...event,buildVersion:BUILD_VERSION,sessionId:dataSession.sessionId,sessionDate:dataSession.sessionDate,sessionStartedAt:dataSession.sessionStartedAt}).then(scheduleCockpitRefresh).catch(err=>{const el=$('auditStorageState');if(el)el.textContent='ERRORE ARCHIVIO';console.warn('Cockpit audit write failed:',err);});
 }
 function buildLeveragePlan(entry,atrValue){
  if(!window.CockpitCore||!(entry>0)||!(atrValue>0))return null;
@@ -382,17 +400,18 @@ function renderStructureDiagnostics(snapshot){
  if(!snapshot)return;
  const h1=snapshot.higherTimeframe||{},m15=snapshot.fifteenMinute||{},ad=snapshot.advisory||{};
  const set=(id,value)=>{const el=$(id);if(el)el.textContent=String(value??'—');};
- set('structureH1',`${h1.direction||'UNKNOWN'} · ${h1.status||'N/D'}`);
+ set('structureH1',`${h1.direction||'UNKNOWN'} · ${h1.regime||'UNKNOWN'} · ${h1.location||'UNKNOWN'}`);
  set('structureM15',`${m15.regime||'UNKNOWN'} · ${m15.status||'N/D'}`);
- set('structureLocation',m15.locationRatio===null||m15.locationRatio===undefined?(m15.location||'—'):`${m15.location} · ${(Number(m15.locationRatio)*100).toFixed(0)}%`);
+ set('structureLocation',`H1 ${h1.location||'UNKNOWN'} · M15 ${m15.locationRatio===null||m15.locationRatio===undefined?(m15.location||'UNKNOWN'):`${m15.location} ${(Number(m15.locationRatio)*100).toFixed(0)}%`}`);
  set('structureTouches',`${m15.upperTouches??0} / ${m15.lowerTouches??0}`);
  set('structureAdvice',ad.action||'WAIT');
  const trigger=snapshot.fiveMinuteTrigger||{};const candidate=snapshot.candidate||{};
  set('structureTrigger',`${trigger.status||'WAIT'}${trigger.side?' · '+trigger.side:''}`);
  set('structureCandidate',`${candidate.action||'WAIT'}${candidate.side?' · '+candidate.side:''}`);
- set('structureReason',[...(ad.reasonCodes||[]),...(candidate.reasonCodes||[])].join(', ')||'Nessuna struttura confermata');
+ const auth=snapshot.authorization||{};const signalSide=['LONG','SHORT'].includes(currentSignal?.side)?currentSignal.side:null;const gate=signalSide?EntryEngine.authorizeSignal(snapshot,signalSide):null;set('structureAuthorization',signalSide?(gate?.authorized?'CONSENTITO · '+signalSide:'BLOCCATO · '+signalSide):'BLOCCATO · Variant C WAIT');set('structureReason',[...(ad.reasonCodes||[]),...(candidate.reasonCodes||[]),...(gate?.reasonCodes||[])].filter(Boolean).join(', ')||'Nessuna struttura confermata');
 }
 function recordClosedCandle(){
+ if(journalResetInProgress)return;
  if(rows.length<60||btcRows.length<22)return;
  // Bybit keeps the currently-forming candle at the end; decisions use the closed candle only.
  const closed=rows.filter(c=>c[6]===true&&+c[0]>lastLoggedCandleTime);
@@ -418,21 +437,27 @@ function recordClosedCandle(){
   const plan=variants.C!=='WAIT'?buildLeveragePlan(entry,atrValue):null;if(plan)plan.stopModel='ATR_1_5_ON_CONFIRMED_5M_NOT_STRUCTURAL';
   const eventId=CockpitCore.makeId('EVT');
   const decisionEvent={
-   eventId,createdAt:Date.now(),marketTime:ts+300000,eventType:'SIGNAL_DECISION',source:'BYBIT_PUBLIC_WEBSOCKET',engineVersion:'0.9.11-temp-structure-observe',
+   eventId,createdAt:Date.now(),marketTime:ts+300000,eventType:'SIGNAL_DECISION',source:'BYBIT_PUBLIC_WEBSOCKET',engineVersion:'0.9.13-temp-session-journal-reset',
    marketSnapshot:{symbol:'XRPUSDT',timeframe:'5m',candleStart:ts,candleCloseTime:ts+300000,price:entry,atr:atrValue,atrPct:entry>0&&atrValue?atrValue/entry*100:null,spreadBps:(bid>0&&ask>0)?((ask-bid)/((ask+bid)/2))*10000:null,bid:bid||null,ask:ask||null,btc15m:{direction:btcUp?'UP':'DOWN',lastClosedTimestamp:btcSample.at(-1)?.[0]??null},structure},
    signal:{longScore:long,shortScore:short,predictability:pred.score,efficiencyRatio:+pred.er.toFixed(4),threshold:pred.score>=65?25:pred.score>=40?30:40,variants,structureAdvisory:structure?.advisory||null,components:{trend:{long:tL,short:tS},momentum:{long:+mL.toFixed(2),short:+mS.toFixed(2)},rsi:{value:rv,long:rL,short:rS},relativeVolume:{value:+relVol.toFixed(3),score:v},btc:{up:btcUp,long:bL,short:bS}}},
-   decision:{action:variants.C==='WAIT'?'WAIT':'SHADOW_CANDIDATE',side:variants.C,reasonCodes:variants.C==='WAIT'?['VARIANT_C_WAIT']:['VARIANT_C_CLOSED_SIGNAL'],structureMode:'OBSERVE_ONLY',structuralAdvisory:structure?.advisory?.action||'WAIT',structuralCandidate:structure?.candidate?.action||'WAIT',structuralCandidateSide:structure?.candidate?.side||null,structuralTrigger:structure?.fiveMinuteTrigger?.status||'WAIT',structuralReasonCodes:structure?.candidate?.reasonCodes||structure?.advisory?.reasonCodes||[]},
+   decision:{action:variants.C==='WAIT'?'WAIT':'STRUCTURAL_GATE_PENDING',side:variants.C,reasonCodes:variants.C==='WAIT'?['VARIANT_C_WAIT']:['VARIANT_C_CLOSED_SIGNAL','STRUCTURAL_GATE_PENDING'],structureMode:'MULTI_TF_STRUCTURAL_VETO',structuralAdvisory:structure?.advisory?.action||'WAIT',structuralCandidate:structure?.candidate?.action||'WAIT',structuralCandidateSide:structure?.candidate?.side||null,structuralTrigger:structure?.fiveMinuteTrigger?.status||'WAIT',structuralAuthorization:structure?.authorization?.[variants.C]?.authorized===true,structuralReasonCodes:structure?.candidate?.reasonCodes||structure?.advisory?.reasonCodes||[]},
    leverageRiskGate:plan
   };
-  signalLog.push({time:Date.now(),candleTime:ts,entry,long,short,predictability:pred.score,er:+pred.er.toFixed(4),variants,structure,outcomes:{},auditEventId:eventId});
+  const structuralAuthorization=variants.C!=='WAIT'&&window.EntryEngine?.authorizeSignal?EntryEngine.authorizeSignal(structure,variants.C):{authorized:false,reasonCodes:['VARIANT_C_WAIT']};
+  decisionEvent.decision.action=variants.C==='WAIT'?'WAIT':structuralAuthorization.authorized?'SHADOW_CANDIDATE':'WAIT_STRUCTURAL_GATE';
+  decisionEvent.decision.structuralAuthorization=structuralAuthorization.authorized===true;
+  decisionEvent.decision.reasonCodes=variants.C==='WAIT'?['VARIANT_C_WAIT']:(structuralAuthorization.authorized?['VARIANT_C_SIGNAL','H1_M15_EDGE_AND_5M_REACTION_CONFIRMED']:['VARIANT_C_SIGNAL_BLOCKED_BY_STRUCTURE',...(structuralAuthorization.reasonCodes||[])]);
+  signalLog.push({time:Date.now(),candleTime:ts,entry,long,short,predictability:pred.score,er:+pred.er.toFixed(4),variants,structure,structuralAuthorization,outcomes:{},auditEventId:eventId,buildVersion:BUILD_VERSION,sessionId:dataSession.sessionId,sessionDate:dataSession.sessionDate,sessionStartedAt:dataSession.sessionStartedAt});
   logCockpitEvent(decisionEvent);
-  if(variants.C!=='WAIT')openShadowPosition({candleTime:ts,entry,variants,atr:atrValue,target,eventId,leveragePlan:plan});
+  if(variants.C!=='WAIT'&&structuralAuthorization.authorized){openShadowPosition({candleTime:ts,entry,variants,atr:atrValue,target,eventId,leveragePlan:plan,structure,structuralAuthorization});}
+  else if(variants.C!=='WAIT')logCockpitEvent({eventType:'STRUCTURAL_ENTRY_REJECTED',relatedEventId:eventId,side:variants.C,entry,reasonCodes:structuralAuthorization.reasonCodes||['STRUCTURE_GATE_REJECTED'],higherTimeframe:structure?.higherTimeframe||null,fifteenMinute:structure?.fifteenMinute||null,advisory:structure?.advisory||null,fiveMinuteTrigger:structure?.fiveMinuteTrigger||null,executionAuthorized:false});
   lastLoggedCandleTime=Math.max(lastLoggedCandleTime,ts);
  }
  if(signalLog.length>2000)signalLog=signalLog.slice(-2000);
  persistLog();renderJournal();
 }
 function settleOutcomes(){
+ if(journalResetInProgress)return;
  if(!rows.length||!signalLog.length)return;
  let byTime=new Map(rows.filter(c=>c[6]===true).map(c=>[+c[0],+c[4]])),changed=false,matured=[];
  for(const ev of signalLog){
@@ -455,10 +480,10 @@ function settleOutcomes(){
  }
 }
 function exportJournal(){
- const lines=[['timestamp','candle_time','entry_price','long_score','short_score','predictability','A','B','C','structure_1h','structure_15m','structure_location','structure_advisory','structure_5m_trigger','structure_candidate','structure_candidate_side','structure_reason_codes','horizon_min','variant','gross_bps'].join(',')];
+ const lines=[['timestamp','candle_time','entry_price','long_score','short_score','predictability','A','B','C','structure_1h_direction','structure_1h_regime','structure_1h_location','structure_15m','structure_location','structure_advisory','structure_5m_trigger','structure_candidate','structure_candidate_side','structure_gate_long','structure_gate_short','structure_reason_codes','build_version','session_id','session_date','horizon_min','variant','gross_bps'].join(',')];
  const csvCell=value=>'\"'+String(value??'').replaceAll('\"','\"\"')+'\"';
- for(const ev of signalLog){for(const n of HORIZONS){for(const v of ['A','B','C']){let o=ev.outcomes?.[n]?.[v];lines.push([new Date(ev.time).toISOString(),new Date(ev.candleTime).toISOString(),ev.entry,ev.long,ev.short,ev.predictability,ev.variants.A,ev.variants.B,ev.variants.C,csvCell(ev.structure?.higherTimeframe?.direction),csvCell(ev.structure?.fifteenMinute?.regime),csvCell(ev.structure?.fifteenMinute?.location),csvCell(ev.structure?.advisory?.action),csvCell(ev.structure?.fiveMinuteTrigger?.status),csvCell(ev.structure?.candidate?.action),csvCell(ev.structure?.candidate?.side),csvCell((ev.structure?.candidate?.reasonCodes||ev.structure?.advisory?.reasonCodes||[]).join('|')),n*5,v,o?.bps??''].join(','));}}}
- const blob=new Blob([lines.join('\n')],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='xrp-quant-signal-journal.csv';a.click();URL.revokeObjectURL(url);
+ for(const ev of signalLog.filter(x=>x.sessionId===dataSession.sessionId)){for(const n of HORIZONS){for(const v of ['A','B','C']){let o=ev.outcomes?.[n]?.[v];lines.push([new Date(ev.time).toISOString(),new Date(ev.candleTime).toISOString(),ev.entry,ev.long,ev.short,ev.predictability,ev.variants.A,ev.variants.B,ev.variants.C,csvCell(ev.structure?.higherTimeframe?.direction),csvCell(ev.structure?.higherTimeframe?.regime),csvCell(ev.structure?.higherTimeframe?.location),csvCell(ev.structure?.fifteenMinute?.regime),csvCell(`H1:${ev.structure?.higherTimeframe?.location||'UNKNOWN'}|M15:${ev.structure?.fifteenMinute?.location||'UNKNOWN'}`),csvCell(ev.structure?.advisory?.action),csvCell(ev.structure?.fiveMinuteTrigger?.status),csvCell(ev.structure?.candidate?.action),csvCell(ev.structure?.candidate?.side),csvCell(ev.structure?.authorization?.LONG?.authorized),csvCell(ev.structure?.authorization?.SHORT?.authorized),csvCell((ev.structure?.candidate?.reasonCodes||ev.structure?.advisory?.reasonCodes||[]).join('|')),ev.buildVersion||'',ev.sessionId||'',ev.sessionDate||'',n*5,v,o?.bps??''].join(','));}}}
+ const blob=new Blob([lines.join('\n')],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`xrp-quant-signal-journal-${BUILD_VERSION}-${dataSession.sessionDate}-${dataSession.sessionId}.csv`;a.click();URL.revokeObjectURL(url);
 }
 function persistExit(){try{localStorage.setItem(EXIT_KEY,JSON.stringify({trades:shadowTrades.slice(-500),active:shadowPosition}));}catch(e){}scheduleTradeJournalRender();}
 function recentAtr(){return rows.length>15?atr(rows):null;}
@@ -466,13 +491,15 @@ function swingTarget(side,entry){const recent=rows.slice(-21,-1);if(recent.lengt
 function openShadowPosition(ev){
  if(!ev||!['LONG','SHORT'].includes(ev.variants.C))return;
  const side=ev.variants.C,entry=+ev.entry,a=+ev.atr,plan=ev.leveragePlan,target=+ev.target;
+ const structuralAuthorization=window.EntryEngine?.authorizeSignal?EntryEngine.authorizeSignal(ev.structure,side):{authorized:false,reasonCodes:['STRUCTURAL_ENGINE_UNAVAILABLE']};
+ if(structuralAuthorization.authorized!==true){logCockpitEvent({eventType:'STRUCTURAL_ENTRY_REJECTED',relatedEventId:ev.eventId,side,entry,reasonCodes:structuralAuthorization.reasonCodes||['STRUCTURE_GATE_REJECTED'],executionAuthorized:false});return;}
  if(shadowPosition){
   const p=shadowPosition,used=Number(p.positionMarginUsdt)||0,trancheMargin=Number(numInput('equityInput',1000))*.25,cap=Number(numInput('equityInput',1000))*.50;
   if(p.side!==side){logCockpitEvent({eventType:'SHADOW_ENTRY_REJECTED',relatedEventId:ev.eventId,side,reason:'ONE_WAY_OPPOSITE_SIDE_BLOCKED',activePositionId:p.id});return;}
   if(!plan?.accepted||used+trancheMargin>cap+1e-8){logCockpitEvent({eventType:'SHADOW_ENTRY_REJECTED',relatedEventId:ev.eventId,side,reason:used+250>cap?'MAX_50_PERCENT_MARGIN_REACHED':(plan?.reason||'RISK_PLAN_REJECTED'),activePositionId:p.id,usedMarginUsdt:used,requestedTrancheUsdt:trancheMargin,aggregateCapUsdt:cap});return;}
   const trancheNotional=trancheMargin*plan.selectedLeverage,trancheQty=trancheNotional/entry,oldQty=Number(p.quantityXrp)||0,newQty=oldQty+trancheQty;
   p.entry=((Number(p.entry)*oldQty)+(entry*trancheQty))/newQty;p.quantityXrp=newQty;p.initialQty=(Number(p.initialQty)||1)+trancheQty;p.positionMarginUsdt=used+trancheMargin;p.notionalUsdt=(Number(p.notionalUsdt)||0)+trancheNotional;p.leverage=p.notionalUsdt/p.positionMarginUsdt;p.requestedLeverage=plan.requestedLeverage;
-  p.tranches=Array.isArray(p.tranches)?p.tranches:[];p.tranches.push({eventId:ev.eventId,side,entry,marginUsdt:trancheMargin,leverage:plan.selectedLeverage,notionalUsdt:trancheNotional,quantityXrp:trancheQty,stop:entry+(side==='LONG'?-a*1.5:a*1.5),target,openedAt:Date.now()});
+  p.tranches=Array.isArray(p.tranches)?p.tranches:[];p.tranches.push({eventId:ev.eventId,side,entry,entryCandleTime:ev.candleTime,entryTime:ev.candleTime+300000,marginUsdt:trancheMargin,leverage:plan.selectedLeverage,notionalUsdt:trancheNotional,quantityXrp:trancheQty,stop:entry+(side==='LONG'?-a*1.5:a*1.5),target,openedAt:Date.now()});
   p.stop=side==='LONG'?Math.max(Number(p.stop),entry-a*1.5):Math.min(Number(p.stop),entry+a*1.5);p.initialStop=p.stop;p.target=target;p.lastDecision='Secondo ingresso BOT aggiunto · tranche fissa 250 USDT · One-Way';
   persistExit();renderExit();logCockpitEvent({eventType:'SHADOW_POSITION_TRANCHE_ADDED',relatedEventId:ev.eventId,positionId:p.id,side,entry,marginUsdt:trancheMargin,aggregateMarginUsdt:p.positionMarginUsdt,notionalUsdt:trancheNotional,aggregateNotionalUsdt:p.notionalUsdt,leverage:plan.selectedLeverage,reasonCodes:['FIXED_250_USDT_TRANCHE','ONE_WAY_SAME_SIDE']});return;
  }
@@ -485,9 +512,9 @@ function openShadowPosition(ev){
  }
  logCockpitEvent({eventType:'RISK_GATE_ACCEPTED',relatedEventId:ev.eventId,side,requestedLeverage:plan.requestedLeverage,selectedLeverage:plan.selectedLeverage,leverageCapByVolatility:plan.leverageCapByVolatility,riskOnMarginPct:plan.riskOnPositionMarginPct,riskCapPct:plan.riskCapPct,riskBudgetUsdt:plan.riskBudgetUsdt,estimatedLossUsdt:plan.estimatedLossUsdt,totalCostBps:plan.totalCostBps,stopModel:plan.stopModel,reasonCodes:[plan.reason]});
  const stopDist=a*1.5;
- shadowPosition={id:String(ev.candleTime),eventId:ev.eventId,tranches:[{eventId:ev.eventId,side,entry,marginUsdt:plan.positionMarginUsdt,leverage:plan.selectedLeverage,notionalUsdt:plan.positionMarginUsdt*plan.selectedLeverage,quantityXrp:(plan.positionMarginUsdt*plan.selectedLeverage)/entry,stop:entry+(side==='LONG'?-stopDist:stopDist),target,openedAt:Date.now()}],origin:'BOT_SIGNAL_C',managementMode:'AUTO',machineSubmitted:false,trainingStatus:'NOT_SUBMITTED',side,entry,entryTime:ev.candleTime+300000,initialQty:1,remaining:1,stop:entry+(side==='LONG'?-stopDist:stopDist),initialStop:entry+(side==='LONG'?-stopDist:stopDist),peakPrice:entry,target,atrAtEntry:a,lastProcessedMinuteStart:TradeRecovery.initialReplayCursor(ev.candleTime+300000,'BOT_SIGNAL_C'),recoveryStatus:'LIVE',actionHistory:[],mode:'SWING',partialTarget:false,oppositeTrimmed:false,mfeBps:0,maeBps:0,realizedGrossBps:0,feesBps:0,events:[],lastDecision:'Apertura shadow su conferma C + leverage risk gate',leverage:plan.selectedLeverage,requestedLeverage:plan.requestedLeverage,positionMarginUsdt:plan.positionMarginUsdt,notionalUsdt:plan.positionMarginUsdt*plan.selectedLeverage,quantityXrp:(plan.positionMarginUsdt*plan.selectedLeverage)/entry,riskBudgetUsdt:plan.riskBudgetUsdt,estimatedStopLossUsdt:plan.estimatedLossUsdt,riskOnMarginPct:plan.riskOnPositionMarginPct,riskCapPct:plan.riskCapPct,totalCostBps:plan.totalCostBps,stopDistancePct:plan.stopDistancePct,volatilityCap:plan.leverageCapByVolatility,liquidationCheck:plan.liquidationCheck};
+ shadowPosition={id:String(ev.candleTime),eventId:ev.eventId,buildVersion:BUILD_VERSION,sessionId:dataSession.sessionId,sessionDate:dataSession.sessionDate,sessionStartedAt:dataSession.sessionStartedAt,tranches:[{eventId:ev.eventId,side,entry,entryCandleTime:ev.candleTime,entryTime:ev.candleTime+300000,marginUsdt:plan.positionMarginUsdt,leverage:plan.selectedLeverage,notionalUsdt:plan.positionMarginUsdt*plan.selectedLeverage,quantityXrp:(plan.positionMarginUsdt*plan.selectedLeverage)/entry,stop:entry+(side==='LONG'?-stopDist:stopDist),target,openedAt:Date.now()}],origin:'BOT_SIGNAL_C',entryCandleTime:ev.candleTime,structuralAuthorization:structuralAuthorization,managementMode:'AUTO',machineSubmitted:false,trainingStatus:'NOT_SUBMITTED',side,entry,entryTime:ev.candleTime+300000,initialQty:1,remaining:1,stop:entry+(side==='LONG'?-stopDist:stopDist),initialStop:entry+(side==='LONG'?-stopDist:stopDist),peakPrice:entry,target,atrAtEntry:a,lastProcessedMinuteStart:TradeRecovery.initialReplayCursor(ev.candleTime+300000,'BOT_SIGNAL_C'),recoveryStatus:'LIVE',actionHistory:[],mode:'SWING',partialTarget:false,oppositeTrimmed:false,mfeBps:0,maeBps:0,realizedGrossBps:0,feesBps:0,events:[],lastDecision:'Apertura shadow su conferma C + gate strutturale H1/M15/5m',leverage:plan.selectedLeverage,requestedLeverage:plan.requestedLeverage,positionMarginUsdt:plan.positionMarginUsdt,notionalUsdt:plan.positionMarginUsdt*plan.selectedLeverage,quantityXrp:(plan.positionMarginUsdt*plan.selectedLeverage)/entry,riskBudgetUsdt:plan.riskBudgetUsdt,estimatedStopLossUsdt:plan.estimatedLossUsdt,riskOnMarginPct:plan.riskOnPositionMarginPct,riskCapPct:plan.riskCapPct,totalCostBps:plan.totalCostBps,stopDistancePct:plan.stopDistancePct,volatilityCap:plan.leverageCapByVolatility,liquidationCheck:plan.liquidationCheck};
  persistExit();renderExit();
- logCockpitEvent({eventType:'SHADOW_POSITION_OPENED',relatedEventId:ev.eventId,positionId:shadowPosition.id,side,entry,stop:shadowPosition.stop,target,leverage:shadowPosition.leverage,requestedLeverage:shadowPosition.requestedLeverage,marginUsdt:shadowPosition.positionMarginUsdt,notionalUsdt:shadowPosition.notionalUsdt,quantityXrp:shadowPosition.quantityXrp,riskBudgetUsdt:shadowPosition.riskBudgetUsdt,estimatedStopLossUsdt:shadowPosition.estimatedStopLossUsdt,riskOnMarginPct:shadowPosition.riskOnMarginPct,riskCapPct:shadowPosition.riskCapPct,totalCostBps:shadowPosition.totalCostBps,reasonCodes:['VARIANT_C_SIGNAL','LEVERAGE_RISK_GATE_PASSED']});
+ logCockpitEvent({eventType:'SHADOW_POSITION_OPENED',relatedEventId:ev.eventId,positionId:shadowPosition.id,side,entry,stop:shadowPosition.stop,target,leverage:shadowPosition.leverage,requestedLeverage:shadowPosition.requestedLeverage,marginUsdt:shadowPosition.positionMarginUsdt,notionalUsdt:shadowPosition.notionalUsdt,quantityXrp:shadowPosition.quantityXrp,riskBudgetUsdt:shadowPosition.riskBudgetUsdt,estimatedStopLossUsdt:shadowPosition.estimatedStopLossUsdt,riskOnMarginPct:shadowPosition.riskOnMarginPct,riskCapPct:shadowPosition.riskCapPct,totalCostBps:shadowPosition.totalCostBps,reasonCodes:['VARIANT_C_SIGNAL','H1_M15_EDGE_AND_5M_REACTION_CONFIRMED','LEVERAGE_RISK_GATE_PASSED']});
 }
 function exitOppositeState(){if(!shadowPosition||!currentSignal)return 'NONE';const p=shadowPosition,opposite=p.side==='LONG'?currentSignal.short:currentSignal.long,own=p.side==='LONG'?currentSignal.long:currentSignal.short,margin=opposite-own,threshold=currentSignal.threshold;if(opposite>=threshold&&margin>=8)return 'CONFIRMED';if(opposite>=threshold-5&&margin>=3)return 'APPROACHING';return 'NONE';}
 function closingTaxModel(p){
@@ -517,7 +544,7 @@ function realizeShadow(q,price,reason,meta={}){
   const capture=Number(p.mfeBps)>0?grossBps/Number(p.mfeBps)*100:null,closedAt=Number(meta.eventTime)||Date.now();
   const totalClosedQty=(p.events||[]).reduce((sum,e)=>sum+(Number(e.qty)||0),0);
   const averageExit=totalClosedQty>0?(p.events||[]).reduce((sum,e)=>sum+(Number(e.price)||0)*(Number(e.qty)||0),0)/totalClosedQty:price;
-  const completedTrade={id:p.id,eventId:p.eventId,origin:p.origin||'BOT_SIGNAL_C',managementMode:p.managementMode||'AUTO',machineSubmitted:!!p.machineSubmitted,trainingStatus:p.trainingStatus||'NOT_SUBMITTED',side:p.side,entry:p.entry,entryTime:p.entryTime,exit:price,averageExit,initialStop:p.initialStop??null,finalStop:p.stop??null,target:p.target??null,quantityXrp:p.quantityXrp??null,notionalUsdt:p.notionalUsdt??null,positionMarginUsdt:p.positionMarginUsdt??null,leverage:p.leverage??null,requestedLeverage:p.requestedLeverage??p.leverage??null,estimatedStopLossUsdt:p.estimatedStopLossUsdt??null,riskOnMarginPct:p.riskOnMarginPct??null,riskCapPct:p.riskCapPct??null,totalCostBps:10,closingTaxRateOnNotionalPct:tax.taxRateOnNotionalPct,closingTaxRateOnMarginPct:tax.taxRateOnMarginPct,closingTaxUsdt:estimatedCostsUsdt,grossBps:+grossBps.toFixed(2),netBps:Number.isFinite(netBps)?+netBps.toFixed(2):null,grossPnlUsdt,estimatedCostsUsdt,netPnlUsdt:pnlUsdt,roiGrossOnMarginPct:Number.isFinite(grossRoiPct)?+grossRoiPct.toFixed(3):null,roiOnMarginPct:Number.isFinite(netRoiPct)?+netRoiPct.toFixed(3):null,roiNetAtClosePct:Number.isFinite(netRoiPct)?+netRoiPct.toFixed(3):null,mfeBps:+Number(p.mfeBps||0).toFixed(2),maeBps:+Number(p.maeBps||0).toFixed(2),captureRatio:capture===null?null:+capture.toFixed(1),exitReason:reason||p.lastExitReason||null,durationMinutes:Number.isFinite(Number(p.entryTime))?Math.max(0,(closedAt-Number(p.entryTime))/60000):null,events:p.events,actionHistory:p.actionHistory||[],recoveryMode:p.recoveryStatus||'LIVE',outcomeCertifiable:p.legacyRecoveryLimited!==true&&!['PARTIAL_DATA_GAP','RECOVERY_ERROR','LEGACY_CHECKPOINT_LIMITED'].includes(p.recoveryStatus),lastProcessedMinuteStart:p.lastProcessedMinuteStart??null,closedAt,recordedAt:Date.now()};
+  const completedTrade={id:p.id,eventId:p.eventId,buildVersion:p.buildVersion||BUILD_VERSION,sessionId:p.sessionId||dataSession.sessionId,sessionDate:p.sessionDate||dataSession.sessionDate,sessionStartedAt:p.sessionStartedAt||dataSession.sessionStartedAt,origin:p.origin||'BOT_SIGNAL_C',managementMode:p.managementMode||'AUTO',machineSubmitted:!!p.machineSubmitted,trainingStatus:p.trainingStatus||'NOT_SUBMITTED',side:p.side,entry:p.entry,entryTime:p.entryTime,entryCandleTime:p.entryCandleTime??(Number(p.entryTime)-300000),tranches:Array.isArray(p.tranches)?p.tranches:[],exit:price,averageExit,initialStop:p.initialStop??null,finalStop:p.stop??null,target:p.target??null,quantityXrp:p.quantityXrp??null,notionalUsdt:p.notionalUsdt??null,positionMarginUsdt:p.positionMarginUsdt??null,leverage:p.leverage??null,requestedLeverage:p.requestedLeverage??p.leverage??null,estimatedStopLossUsdt:p.estimatedStopLossUsdt??null,riskOnMarginPct:p.riskOnMarginPct??null,riskCapPct:p.riskCapPct??null,totalCostBps:10,closingTaxRateOnNotionalPct:tax.taxRateOnNotionalPct,closingTaxRateOnMarginPct:tax.taxRateOnMarginPct,closingTaxUsdt:estimatedCostsUsdt,grossBps:+grossBps.toFixed(2),netBps:Number.isFinite(netBps)?+netBps.toFixed(2):null,grossPnlUsdt,estimatedCostsUsdt,netPnlUsdt:pnlUsdt,roiGrossOnMarginPct:Number.isFinite(grossRoiPct)?+grossRoiPct.toFixed(3):null,roiOnMarginPct:Number.isFinite(netRoiPct)?+netRoiPct.toFixed(3):null,roiNetAtClosePct:Number.isFinite(netRoiPct)?+netRoiPct.toFixed(3):null,mfeBps:+Number(p.mfeBps||0).toFixed(2),maeBps:+Number(p.maeBps||0).toFixed(2),captureRatio:capture===null?null:+capture.toFixed(1),exitReason:reason||p.lastExitReason||null,durationMinutes:Number.isFinite(Number(p.entryTime))?Math.max(0,(closedAt-Number(p.entryTime))/60000):null,events:p.events,actionHistory:p.actionHistory||[],recoveryMode:p.recoveryStatus||'LIVE',outcomeCertifiable:p.legacyRecoveryLimited!==true&&!['PARTIAL_DATA_GAP','RECOVERY_ERROR','LEGACY_CHECKPOINT_LIMITED'].includes(p.recoveryStatus),lastProcessedMinuteStart:p.lastProcessedMinuteStart??null,closedAt,recordedAt:Date.now()};
   shadowTrades.push(completedTrade);
   logCockpitEvent({eventType:'SHADOW_TRADE_COMPLETED',relatedEventId:p.eventId,trade:completedTrade,reasonCodes:['SHADOW_TRADE_FLAT','CLOSING_TAX_BOOKED']});
   shadowTrades=shadowTrades.slice(-500);shadowPosition=null;persistExit();
@@ -604,7 +631,7 @@ function renderTradeSimulator(){
   $('simSendTrade').textContent=p.trainingStatus==='EXCLUDED'?'Escluso dagli esempi':p.machineSubmitted?'Contesto trade inviato':'Invia trade come contesto ad AEE';
   $('simExcludeTrade').disabled=p.trainingStatus==='EXCLUDED';
   $('simMachineStatus').textContent=p.trainingStatus==='EXCLUDED'?'Trade escluso dagli esempi di validazione.':p.machineSubmitted?'Trade inviato come osservazione. Dopo la chiusura puoi approvarlo per il replay offline.':'L’invio registra il trade come contesto; non avvia apprendimento né modifica la strategia.';
-  if(window.ChartCockpit)ChartCockpit.setTradeOverlay({side:p.side,entry:p.entry,stop:p.stop,target:p.target,origin:p.origin||'BOT_SIGNAL_C',remaining:p.remaining});
+  if(window.ChartCockpit)ChartCockpit.setTradeOverlay({side:p.side,entry:p.entry,stop:p.stop,target:p.target,origin:p.origin||'BOT_SIGNAL_C',remaining:p.remaining,entryCandleTime:p.entryCandleTime});
  }else{
   if(window.ChartCockpit)ChartCockpit.setTradeOverlay(null);
   simControlPositionId=null;
@@ -632,7 +659,7 @@ function openManualPaperTrade(){
  const status=$('manualTradeStatus');if(shadowPosition){status.textContent='Esiste già una posizione One-Way aperta: chiudila prima di creare un trade manuale separato.';return;}
  const plan=evaluateManualTradePreview();if(!plan||!plan.accepted){status.textContent='Trade non aperto: entry, margine, leva e stop loss valido sono obbligatori.';return;}
  const input=manualTradeInput(),id=CockpitCore.makeId('MANUAL');
- shadowPosition={id,eventId:id,origin:'OPERATOR_MANUAL',managementMode:'OPERATOR',manualEntryAssumed:true,machineSubmitted:false,trainingStatus:'NOT_SUBMITTED',side:input.side,entry:input.entry,entryTime:Date.now(),initialQty:1,remaining:1,quantityXrp:plan.quantityXrp,stop:input.stop,initialStop:input.stop,target:input.target>0?input.target:null,peakPrice:input.entry,atrAtEntry:confirmedAtr5m(),lastProcessedMinuteStart:TradeRecovery.initialReplayCursor(Date.now(),'OPERATOR_MANUAL'),recoveryStatus:'LIVE',actionHistory:[],mode:'OPERATOR_MANAGED',partialTarget:false,oppositeTrimmed:false,mfeBps:0,maeBps:0,realizedGrossBps:0,feesBps:0,events:[],lastDecision:'Apertura manuale operatore · nessun filtro automatico oltre SL obbligatorio',leverage:input.leverage,requestedLeverage:input.leverage,positionMarginUsdt:input.marginUsdt,notionalUsdt:plan.notionalUsdt,riskBudgetUsdt:null,estimatedStopLossUsdt:plan.estimatedStopLossUsdt,riskOnMarginPct:plan.riskOnMarginPct,riskCapPct:null,totalCostBps:0,stopDistancePct:plan.stopDistancePct,volatilityCap:null,liquidationCheck:'NOT_VERIFIED_CROSS_MARGIN',riskRewardNet:plan.rewardRiskNet,manualTrade:true};
+ shadowPosition={id,eventId:id,buildVersion:BUILD_VERSION,sessionId:dataSession.sessionId,sessionDate:dataSession.sessionDate,sessionStartedAt:dataSession.sessionStartedAt,origin:'OPERATOR_MANUAL',managementMode:'OPERATOR',manualEntryAssumed:true,machineSubmitted:false,trainingStatus:'NOT_SUBMITTED',side:input.side,entry:input.entry,entryTime:Date.now(),initialQty:1,remaining:1,quantityXrp:plan.quantityXrp,stop:input.stop,initialStop:input.stop,target:input.target>0?input.target:null,peakPrice:input.entry,atrAtEntry:confirmedAtr5m(),lastProcessedMinuteStart:TradeRecovery.initialReplayCursor(Date.now(),'OPERATOR_MANUAL'),recoveryStatus:'LIVE',actionHistory:[],mode:'OPERATOR_MANAGED',partialTarget:false,oppositeTrimmed:false,mfeBps:0,maeBps:0,realizedGrossBps:0,feesBps:0,events:[],lastDecision:'Apertura manuale operatore · nessun filtro automatico oltre SL obbligatorio',leverage:input.leverage,requestedLeverage:input.leverage,positionMarginUsdt:input.marginUsdt,notionalUsdt:plan.notionalUsdt,riskBudgetUsdt:null,estimatedStopLossUsdt:plan.estimatedStopLossUsdt,riskOnMarginPct:plan.riskOnMarginPct,riskCapPct:null,totalCostBps:0,stopDistancePct:plan.stopDistancePct,volatilityCap:null,liquidationCheck:'NOT_VERIFIED_CROSS_MARGIN',riskRewardNet:plan.rewardRiskNet,manualTrade:true};
  persistExit();renderExit();
  logCockpitEvent({eventType:'OPERATOR_MANUAL_TRADE_OPENED',positionId:id,side:input.side,entry:input.entry,stop:input.stop,stopDistancePct:plan.stopDistancePct,target:input.target||null,leverage:input.leverage,marginUsdt:input.marginUsdt,notionalUsdt:plan.notionalUsdt,quantityXrp:plan.quantityXrp,estimatedStopLossUsdt:plan.estimatedStopLossUsdt,executionMode:'PAPER_ONLY',fillType:'OPERATOR_ASSUMED_PRICE',execution_authorized:false,reasonCodes:['OPERATOR_MANUAL_NO_RISK_FILTERS','MANDATORY_STOP_LOSS']});
  logCockpitEvent({eventType:'SHADOW_POSITION_OPENED',positionId:id,side:input.side,entry:input.entry,stop:input.stop,target:input.target||null,leverage:input.leverage,marginUsdt:input.marginUsdt,notionalUsdt:plan.notionalUsdt,source:'OPERATOR_MANUAL',managementMode:'OPERATOR'});
@@ -685,8 +712,8 @@ function approveClosedTradeForLearning(id){
 function excludeClosedTradeFromTraining(id){const t=shadowTrades.find(x=>x.id===id);if(!t)return;t.trainingStatus='EXCLUDED';t.excludedAt=Date.now();persistExit();logCockpitEvent({eventType:'OPERATOR_TRADE_EXCLUDED_FROM_TRAINING',positionId:t.id,trainingStatus:'EXCLUDED'});renderTradeSimulator();}
 function renderSimTradeHistory(){
  const list=$('simTradeHistory');if(!list)return;list.replaceChildren();
- if(!shadowTrades.length){list.textContent='Nessun trade completato.';return;}
- shadowTrades.slice().reverse().slice(0,15).forEach(t=>{
+ const sessionTrades=shadowTrades.filter(t=>t.sessionId===dataSession.sessionId);if(!sessionTrades.length){list.textContent='Nessun trade completato nella sessione corrente.';return;}
+ sessionTrades.slice().reverse().slice(0,15).forEach(t=>{
   const card=document.createElement('div');card.className='trade-history-item';
   const title=document.createElement('b');title.textContent=`${t.side} · ${t.origin==='OPERATOR_MANUAL'?'OPERATORE':'BOT'} · ${new Date(t.closedAt).toLocaleString('it-IT')}`;
   const summary=document.createElement('div');summary.textContent=`Entry ${Number(t.entry).toFixed(5)} → Exit ${Number(t.exit).toFixed(5)} · ${t.leverage??'N/D'}x · P&L ${(Number(t.netPnlUsdt)||0).toFixed(5)} USDT · ROI ${(Number(t.roiOnMarginPct)||0).toFixed(2)}%`;
@@ -701,10 +728,10 @@ function renderSimTradeHistory(){
  });
 }
 function exportSimTrades(){
- const cols=['id','eventId','origin','side','entry','entryTime','exit','averageExit','initialStop','finalStop','target','quantityXrp','leverage','requestedLeverage','notionalUsdt','positionMarginUsdt','grossPnlUsdt','estimatedCostsUsdt','closingTaxUsdt','roiGrossOnMarginPct','roiNetAtClosePct','netPnlUsdt','roiOnMarginPct','netBps','totalCostBps','mfeBps','maeBps','durationMinutes','exitReason','recoveryMode','trainingStatus','machineSubmitted','closedAt','recordedAt','events','actionHistory'];
+ const cols=['id','eventId','buildVersion','sessionId','sessionDate','sessionStartedAt','origin','side','entry','entryTime','exit','averageExit','initialStop','finalStop','target','quantityXrp','leverage','requestedLeverage','notionalUsdt','positionMarginUsdt','grossPnlUsdt','estimatedCostsUsdt','closingTaxUsdt','roiGrossOnMarginPct','roiNetAtClosePct','netPnlUsdt','roiOnMarginPct','netBps','totalCostBps','mfeBps','maeBps','durationMinutes','exitReason','recoveryMode','trainingStatus','machineSubmitted','closedAt','recordedAt','events','actionHistory'];
  const esc=v=>'"'+String(v??'').replaceAll('"','""')+'"';const lines=[cols.join(',')];
- for(const t of shadowTrades)lines.push(cols.map(k=>esc((k==='events'||k==='actionHistory')?JSON.stringify(t[k]||[]):(k==='closedAt'||k==='entryTime'||k==='recordedAt')&&t[k]?new Date(t[k]).toISOString():t[k])).join(','));
- const blob=new Blob([lines.join('\n')],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='xrp-quant-paper-trades.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ for(const t of shadowTrades.filter(x=>x.sessionId===dataSession.sessionId))lines.push(cols.map(k=>esc((k==='events'||k==='actionHistory')?JSON.stringify(t[k]||[]):(k==='closedAt'||k==='entryTime'||k==='recordedAt')&&t[k]?new Date(t[k]).toISOString():t[k])).join(','));
+ const blob=new Blob([lines.join('\n')],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`xrp-quant-paper-trades-${BUILD_VERSION}-${dataSession.sessionDate}-${dataSession.sessionId}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function bindTradeSimulator(){
  $('manualEntry').addEventListener('input',()=>{$('manualEntry').dataset.auto='false';evaluateManualTradePreview();});$('manualStop').addEventListener('input',evaluateManualTradePreview);$('manualSide').addEventListener('change',evaluateManualTradePreview);
@@ -930,11 +957,15 @@ function renderCapitalFee(){
  if(gate){gate.textContent=preview?(preview.accepted?'RISK GATE OK':'BLOCCATO · '+preview.reason):'IN ATTESA DATI';gate.className=preview&&preview.accepted?'g':'a';}
  if(reason){reason.textContent=preview&&preview.accepted?`Leva richiesta ${preview.requestedLeverage}x · autorizzabile in shadow ${preview.selectedLeverage}x. La perdita prevista alla stop è ${preview.estimatedLossUsdt.toFixed(5)} USDT (${preview.riskOnPositionMarginPct.toFixed(2)}% del margine posizione), contro un budget di ${preview.riskBudgetUsdt.toFixed(5)} USDT. Costi stimati ${preview.totalCostBps.toFixed(2)} bps, incluso buffer funding assunto.`:preview?`Nuove aperture shadow bloccate: ${preview.reason}.`:'In attesa di ATR da candela chiusa e spread bid/ask valido; fino ad allora nessuna nuova posizione shadow.';}
 }
-function exportExitJournal(){const lines=[['id','event_id','side','entry','exit','leverage','notional_usdt','margin_usdt','estimated_stop_loss_usdt','risk_on_margin_pct','total_cost_bps','net_bps','net_pnl_usdt','mfe_bps','mae_bps','capture_ratio_pct','origin','roi_on_margin_pct','machine_submitted','training_status','closed_at','events'].join(',')];for(const t of shadowTrades){const events=(t.events||[]).map(e=>`${e.reason} @ ${e.price} qty ${e.qty}`).join(' | ').replaceAll('"','""');lines.push([t.id,t.eventId||'',t.side,t.entry,t.exit,t.leverage??'',t.notionalUsdt??'',t.positionMarginUsdt??'',t.estimatedStopLossUsdt??'',t.riskOnMarginPct??'',t.totalCostBps??'',t.netBps,t.netPnlUsdt??'',t.mfeBps,t.maeBps,t.captureRatio??'',t.origin??'',t.roiOnMarginPct??'',!!t.machineSubmitted,t.trainingStatus??'',new Date(t.closedAt).toISOString(),'"'+events+'"'].join(','));}const blob=new Blob([lines.join('\n')],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='xrp-quant-exit-journal.csv';a.click();URL.revokeObjectURL(url);}
+function exportExitJournal(){const lines=[['id','event_id','build_version','session_id','session_date','side','entry','exit','leverage','notional_usdt','margin_usdt','estimated_stop_loss_usdt','risk_on_margin_pct','total_cost_bps','net_bps','net_pnl_usdt','mfe_bps','mae_bps','capture_ratio_pct','origin','roi_on_margin_pct','machine_submitted','training_status','closed_at','events'].join(',')];for(const t of shadowTrades.filter(x=>x.sessionId===dataSession.sessionId)){const events=(t.events||[]).map(e=>`${e.reason} @ ${e.price} qty ${e.qty}`).join(' | ').replaceAll('"','""');lines.push([t.id,t.eventId||'',t.buildVersion||'',t.sessionId||'',t.sessionDate||'',t.side,t.entry,t.exit,t.leverage??'',t.notionalUsdt??'',t.positionMarginUsdt??'',t.estimatedStopLossUsdt??'',t.riskOnMarginPct??'',t.totalCostBps??'',t.netBps,t.netPnlUsdt??'',t.mfeBps,t.maeBps,t.captureRatio??'',t.origin??'',t.roiOnMarginPct??'',!!t.machineSubmitted,t.trainingStatus??'',new Date(t.closedAt).toISOString(),'"'+events+'"'].join(','));}const blob=new Blob([lines.join('\n')],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`xrp-quant-exit-journal-${BUILD_VERSION}-${dataSession.sessionDate}-${dataSession.sessionId}.csv`;a.click();URL.revokeObjectURL(url);}
 async function refreshCockpit(){
  if(!window.CockpitCore)return;
  try{
-  const [events,feedback,counts,structures]=await Promise.all([CockpitCore.recentEvents(40),CockpitCore.allFeedback(),CockpitCore.recordCounts(),CockpitCore.allOperatorStructures()]);
+  const [allEvents,allFeedback,allStructures]=await Promise.all([CockpitCore.allEvents(),CockpitCore.allFeedback(),CockpitCore.allOperatorStructures()]);
+  const events=allEvents.filter(item=>item.sessionId===dataSession.sessionId).slice(-40).reverse();
+  const feedback=allFeedback.filter(item=>item.sessionId===dataSession.sessionId);
+  const structures=allStructures.filter(item=>item.sessionId===dataSession.sessionId);
+  const counts={events:allEvents.filter(item=>item.sessionId===dataSession.sessionId).length,feedback:feedback.length};
   $('auditEventCount').textContent=counts.events;$('auditFeedbackCount').textContent=counts.feedback;$('operatorStructureCount').textContent=structures.length;
   const mode=CockpitCore.getStorageMode();$('auditStorageState').textContent=mode==='INDEXED_DB'?'INDEXEDDB · LOCALE':mode==='LOCAL_FALLBACK'?'LOCALSTORAGE FALLBACK':'STORAGE ERROR';$('auditStorageState').className=mode==='INDEXED_DB'?'g':'a';
   const evRows=$('auditRows');evRows.replaceChildren();
@@ -958,13 +989,40 @@ async function saveOperatorFeedback(){
   $('feedbackStatus').textContent=`Correzione ${item.feedbackId} registrata. Nessuna modifica automatica alla strategia.`;$('feedbackReason').value='';await refreshCockpit();
  }catch(err){$('feedbackStatus').textContent='Salvataggio fallito: '+err.message;}
 }
-function exportCockpitAudit(){CockpitCore.exportJSONL().then(content=>{const blob=new Blob([content],{type:'application/x-ndjson'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='xrp-quant-cockpit-audit.jsonl';a.click();URL.revokeObjectURL(url);}).catch(err=>$('feedbackStatus').textContent='Esportazione fallita: '+err.message);}
+function exportCockpitAudit(){CockpitCore.exportJSONL({sessionId:dataSession.sessionId}).then(content=>{const blob=new Blob([content],{type:'application/x-ndjson'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`xrp-quant-cockpit-audit-${BUILD_VERSION}-${dataSession.sessionDate}-${dataSession.sessionId}.jsonl`;a.click();URL.revokeObjectURL(url);}).catch(err=>$('feedbackStatus').textContent='Esportazione fallita: '+err.message);}
+function downloadJSONFile(filename,data){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);}
+async function resetAllJournalRecords(){
+ if(journalResetInProgress)return;
+ const activeText=shadowPosition?`\n\nATTENZIONE: è presente una posizione PAPER ${shadowPosition.side} aperta. Verrà mantenuta e continuerà a essere gestita; verranno cancellati soltanto lo storico chiuso e gli archivi.`:'';
+ const ok=confirm(`Avviare una nuova sessione di raccolta dati?\n\nPrima verrà scaricato un backup JSON contenente segnali, trade chiusi, posizione PAPER attiva e audit. Poi saranno cancellati: archivio segnali A/B/C, storico trade chiusi, eventi audit, feedback, strutture operatore e annotazioni/disegni manuali del grafico. Le impostazioni di capitale e i parametri restano invariati.${activeText}\n\nProcedere?`);
+ if(!ok)return;
+ journalResetInProgress=true;
+ const status=$('journalResetStatus');if(status)status.textContent='Creazione backup e pulizia archivi…';
+ try{
+  const audit=await CockpitCore.exportJSONL();
+  const chartAnnotations=window.ChartCockpit?.getAnnotations?.()||[];
+  const backup={format:'xrp-quant-terminal-journal-backup/v2',createdAt:new Date().toISOString(),buildVersion:BUILD_VERSION,dataSession:{...dataSession},signalLog,closedPaperTrades:shadowTrades,activePaperPosition:shadowPosition,auditJSONL:audit,operatorChartAnnotations:chartAnnotations,capitalSettings:localStorage.getItem(CAP_KEY)||null};
+  const stamp=new Date().toISOString().replaceAll(':','-');
+  downloadJSONFile(`xrp-quant-backup-${BUILD_VERSION}-${stamp}.json`,backup);
+  const cleared=await CockpitCore.clearAllRecords();
+  const chartCleared=window.ChartCockpit?.clearAnnotations?.()||{cleared:0,storageCleared:true};
+  signalLog=[];shadowTrades=[];
+  persistLog();persistExit();
+  beginNewDataSession();
+  renderJournal();await refreshCockpit();
+  if(status)status.textContent=`Backup scaricato. Nuova sessione avviata. Cancellati: ${cleared.events} eventi, ${cleared.feedback} feedback, ${cleared.structures} strutture AEE, ${chartCleared.cleared} annotazioni/disegni grafico, ${backup.signalLog.length} segnali e ${backup.closedPaperTrades.length} trade chiusi.${!chartCleared.storageCleared?' ATTENZIONE: lo storage annotazioni del grafico non è stato eliminato completamente.':''}${shadowPosition?' La posizione PAPER aperta è stata mantenuta.':''}`;
+  journalResetInProgress=false;
+  logCockpitEvent({eventType:'DATA_SESSION_STARTED',source:'OPERATOR_JOURNAL_RESET',reason:'Nuova sessione avviata dopo backup e cancellazione degli archivi precedenti.',clearedCounts:{...cleared,chartAnnotations:chartCleared.cleared,signals:backup.signalLog.length,closedTrades:backup.closedPaperTrades.length},activePositionPreserved:!!shadowPosition});
+  await refreshCockpit();
+ }catch(error){journalResetInProgress=false;if(status)status.textContent='Pulizia non completata: '+String(error.message||error)+'. I dati locali non sono stati dichiarati cancellati; controllare il backup e riprovare.';}
+}
+
 function loadCapital(){try{const v=JSON.parse(localStorage.getItem(CAP_KEY)||'{}');if(Number.isFinite(v.equity)&&v.equity>=0)$('equityInput').value=v.equity;if(Number.isFinite(v.notional)&&v.notional>=0)$('notionalInput').value=v.notional;if(Number.isFinite(v.slippage)&&v.slippage>=0)$('slippageInput').value=v.slippage;if(v.feeType)$('feeType').value=v.feeType;if(Number.isFinite(v.leverage))$('leverageInput').value=String(v.leverage);if(Number.isFinite(v.fundingBuffer))$('fundingBufferInput').value=v.fundingBuffer}catch(e){}renderCapitalFee()}
 function saveCapital(){try{localStorage.setItem(CAP_KEY,JSON.stringify({equity:numInput('equityInput',1000),notional:numInput('notionalInput',10),slippage:numInput('slippageInput',2),feeType:$('feeType').value,leverage:numInput('leverageInput',50),fundingBuffer:numInput('fundingBufferInput',2)}))}catch(e){}renderCapitalFee()}
 ['equityInput','notionalInput','slippageInput','feeType','leverageInput','fundingBufferInput'].forEach(id=>{$(id).addEventListener('input',saveCapital);$(id).addEventListener('change',saveCapital)});
 loadCapital();bindTradeSimulator();renderExit();if(window.ChartCockpit)ChartCockpit.init();
 CockpitCore.seedInitialFeedback().then(refreshCockpit).catch(err=>{$('auditStorageState').textContent='STORAGE ERROR';console.warn(err)});
-$('saveFeedback').onclick=saveOperatorFeedback;$('exportAudit').onclick=exportCockpitAudit;
+$('saveFeedback').onclick=saveOperatorFeedback;$('exportAudit').onclick=exportCockpitAudit;if($('journalResetAll'))$('journalResetAll').onclick=resetAllJournalRecords;renderDataSessionInfo();
 if($('exportLog'))$('exportLog').onclick=exportJournal;if($('exportExit'))$('exportExit').onclick=exportExitJournal;if($('clearLog'))$('clearLog').onclick=()=>{if(confirm('Cancellare soltanto l’archivio tecnico dei segnali A/B/C? Lo storico dei trade e le posizioni paper non verranno eliminati.')){signalLog=[];persistLog();renderJournal()}};renderJournal();document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='chart'){refreshCockpit();setTimeout(()=>ChartCockpit.resize(),40)}});async function bootstrap(){try{const [x,b]=await Promise.all([fetch('https://api.bybit.com/v5/market/kline?category=linear&symbol=XRPUSDT&interval=5&limit=200').then(r=>r.json()),fetch('https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=15&limit=30').then(r=>r.json())]);if(x.retCode!==0||b.retCode!==0)throw Error('Bybit REST bootstrap error');rows=x.result.list.slice().reverse().map(k=>[+k[0],+k[0],+k[2],+k[3],+k[4],+k[5],true]);btcRows=b.result.list.slice().reverse().map(k=>[+k[0],+k[0],+k[2],+k[3],+k[4],+k[5],true]);if(rows.length)rows[rows.length-1][6]=false;if(btcRows.length)btcRows[btcRows.length-1][6]=false;lastLoggedCandleTime=rows.length>1?+rows[rows.length-2][0]:0;update()}catch(e){$('err').textContent='Storico iniziale non caricato: '+e.message+'; provo comunque lo streaming live.'}}
 bootstrap().finally(()=>{connect();refreshTickerFallback(true);reconcileActiveShadowTrade('APP_STARTUP');});
 // PWA auto-update: check the deployed worker at startup and whenever the app
