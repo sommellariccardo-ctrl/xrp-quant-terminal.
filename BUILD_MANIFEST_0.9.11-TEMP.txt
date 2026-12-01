@@ -1,0 +1,7 @@
+XRP Quant Terminal 0.9.11-TEMP
+Base: 0.9.10-TEMP source/deploy package.
+Structural engine: v0.2.0 (1h/15m structure + 5m confirmed rejection/follow-through).
+Mode: OBSERVE_ONLY. Existing Variant C BOT authorization unchanged.
+Signal Log: adds 5m trigger, candidate, candidate side, and candidate reason codes.
+Safety: PAPER/SHADOW only; public Bybit market data; no private account API or order routing.
+Validation: 11/11 structural unit tests; 20/20 app integration checks; full JS/Python regression suite reported in VALIDATION_REPORT_0.9.11-TEMP.md.

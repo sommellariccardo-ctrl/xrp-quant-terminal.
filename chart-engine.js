@@ -28,6 +28,7 @@
     annotations: [],
     batchSending: false,
     tradeOverlay: null,
+    tradeMarkers: [],
     crosshair: null,
     drag: null,
     pendingTrendAnchor: null,
@@ -316,6 +317,9 @@
       ctx.fillText(live.price.toFixed(5), L.right + 5, py); ctx.restore();
     }
 
+    // Historical BOT entries are marked directly on their originating candles.
+    if (state.tradeMarkers.length) drawTradeMarkers(ctx, state.tradeMarkers, arr, start, end, L, y, timeToX);
+
     // Active paper position is a separate overlay, not an operator drawing or strategy signal.
     if (state.tradeOverlay) drawTradeOverlay(ctx, state.tradeOverlay, L, y);
 
@@ -341,6 +345,31 @@
     updateOhlc(selected || last);
   }
 
+
+  function drawTradeMarkers(ctx, markers, arr, start, end, L, y, timeToX) {
+    ctx.save();
+    markers.forEach(trade => {
+      const price=Number(trade.entry), rawTime=Number(trade.entryTime);
+      if (!(price>0) || !Number.isFinite(rawTime)) return;
+      const time=rawTime>1e12?rawTime/1000:rawTime;
+      const x=timeToX(time), py=y(price);
+      if (!Number.isFinite(x) || x<L.left || x>L.right || py<L.top || py>L.bottom) return;
+      const isLong=String(trade.side).toUpperCase()==='LONG';
+      const color=isLong?'#20e3a2':'#ff4f78';
+      const tipY=isLong?py+17:py-17;
+      // Bright halo + directional pointer makes the entry visible without hiding the candle.
+      ctx.globalAlpha=.24;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,py,10,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle=color;ctx.strokeStyle='#07111e';ctx.lineWidth=1.5;ctx.beginPath();
+      if(isLong){ctx.moveTo(x,tipY-7);ctx.lineTo(x-7,tipY+5);ctx.lineTo(x+7,tipY+5);}else{ctx.moveTo(x,tipY+7);ctx.lineTo(x-7,tipY-5);ctx.lineTo(x+7,tipY-5);}
+      ctx.closePath();ctx.fill();ctx.stroke();
+      const label=`BOT ${isLong?'LONG':'SHORT'} · ${price.toFixed(5)}`;
+      ctx.font='bold 10px -apple-system, sans-serif';const w=ctx.measureText(label).width+12;
+      const lx=Math.max(L.left,Math.min(L.right-w,x-w/2));const ly=isLong?Math.min(L.bottom-17,tipY+8):Math.max(L.top+1,tipY-25);
+      ctx.fillStyle='#07111e';ctx.fillRect(lx,ly,w,16);ctx.strokeStyle=color;ctx.lineWidth=1;ctx.strokeRect(lx,ly,w,16);
+      ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,lx+w/2,ly+8);
+    });
+    ctx.restore();
+  }
 
   function drawTradeOverlay(ctx, trade, L, y) {
     const lines = [
@@ -800,6 +829,11 @@
     setTimeout(resize, 40);
   }
 
+  function setTradeMarkers(markers) {
+    state.tradeMarkers=Array.isArray(markers)?markers.filter(t=>t&&['LONG','SHORT'].includes(String(t.side).toUpperCase())&&Number(t.entry)>0&&Number.isFinite(Number(t.entryTime))).slice(-500):[];
+    scheduleRender();
+  }
+
   function setTradeOverlay(trade) {
     if (!trade) state.tradeOverlay = null;
     else {
@@ -812,5 +846,5 @@
     scheduleRender();
   }
 
-  window.ChartCockpit = { init, setCandles, update, updateLivePrice, setLiveAge, loadHistory, resize, setTradeOverlay, exportAnnotations, sendAnnotationToMachine, sendAllPendingAnnotationsToMachine, approveAnnotationForLearning, excludeAnnotationFromLearning, getAnnotations: () => state.annotations.map(a => ({ ...a })), getCandles: (tf) => (state.candles[String(tf)] || []).map(c => ({ ...c })), getLivePrice: () => state.livePrice ? { ...state.livePrice } : null, setStatus, schema: SCHEMA };
+  window.ChartCockpit = { init, setCandles, update, updateLivePrice, setLiveAge, loadHistory, resize, setTradeOverlay, exportAnnotations, sendAnnotationToMachine, sendAllPendingAnnotationsToMachine, approveAnnotationForLearning, excludeAnnotationFromLearning, getAnnotations: () => state.annotations.map(a => ({ ...a })), getCandles: (tf) => (state.candles[String(tf)] || []).map(c => ({ ...c })), getLivePrice: () => state.livePrice ? { ...state.livePrice } : null, setStatus, setTradeMarkers, schema: SCHEMA };
 })();

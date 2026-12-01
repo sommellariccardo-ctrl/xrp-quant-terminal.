@@ -331,51 +331,30 @@
   }
 
   function evaluateManualTradePlan(input) {
+    // Manual operator trades are deliberately permissive for offline education.
+    // Only valid side, positive entry/margin/leverage and a correctly oriented mandatory SL are required.
     const side = String(input.side || '').toUpperCase();
-    const equity = Number(input.equity), entry = Number(input.entry), stop = Number(input.stop), target = Number(input.target);
-    const margin = Number(input.marginUsdt), leverage = Number(input.leverage), atrPct = Number(input.atrPct);
-    const spreadBps = Number(input.spreadBps), slippagePerSideBps = Number(input.slippagePerSideBps), fundingBufferBps = Number(input.fundingBufferBps);
-    const feePerSideBps = input.feeType === 'maker' ? 2.0 : 5.5;
-    const directionValid = side === 'LONG' ? (stop < entry && target > entry) : side === 'SHORT' ? (stop > entry && target < entry) : false;
+    const entry = Number(input.entry), stop = Number(input.stop);
+    const margin = Number(input.marginUsdt), leverage = Number(input.leverage);
+    const target = Number(input.target);
+    const directionValid = side === 'LONG' ? stop < entry : side === 'SHORT' ? stop > entry : false;
     const stopDistancePct = entry > 0 ? Math.abs(entry - stop) / entry * 100 : NaN;
-    const targetDistancePct = entry > 0 ? Math.abs(target - entry) / entry * 100 : NaN;
-    const volCap = volatilityLeverageCap(atrPct);
-    const riskCapPct = leverage >= 10 && leverage <= 100 ? riskCapForLeverage(leverage) : null;
-    const invalid = {
-      accepted: false, reason: 'INVALID_INPUT', side, entry, stop, target, marginUsdt: margin,
-      leverage, atrPct, leverageCapByVolatility: volCap, riskCapPct,
-      stopDistancePct, targetDistancePct, totalCostBps: null, riskOnMarginPct: null,
-      estimatedStopLossUsdt: null, riskBudgetUsdt: null, rewardRiskNet: null,
-      notionalUsdt: null, quantityXrp: null, liquidationCheck: 'NOT_VERIFIED_CROSS_MARGIN'
-    };
-    if (!directionValid || !(equity > 0 && entry > 0 && stop > 0 && target > 0 && margin > 0) ||
-        !(leverage >= 10 && leverage <= 100) || !Number.isFinite(atrPct) || atrPct <= 0) {
-      return { ...invalid, reason: 'INVALID_SIDE_PRICE_OR_RISK_INPUT' };
-    }
-    if (![spreadBps, slippagePerSideBps, fundingBufferBps].every(Number.isFinite) || spreadBps < 0 || slippagePerSideBps < 0 || fundingBufferBps < 0) {
-      return { ...invalid, reason: 'COST_INPUT_UNAVAILABLE' };
-    }
-    if (spreadBps > 15) return { ...invalid, reason: 'SPREAD_TOO_WIDE' };
-    if (margin > equity * 0.25 + 1e-9) return { ...invalid, reason: 'MARGIN_EXCEEDS_25_PERCENT_ALLOCATION' };
-    if (leverage > volCap) return { ...invalid, reason: 'LEVERAGE_EXCEEDS_VOLATILITY_CAP' };
-    const totalCostBps = feePerSideBps * 2 + slippagePerSideBps * 2 + spreadBps + fundingBufferBps;
-    const stopLossPctNotional = stopDistancePct + totalCostBps / 100;
-    const targetGainPctNotional = targetDistancePct - totalCostBps / 100;
-    const riskOnMarginPct = stopLossPctNotional * leverage;
-    const riskBudgetUsdt = equity * 0.25 * 0.01 * volatilityRiskFactor(atrPct);
+    const targetDistancePct = entry > 0 && target > 0 ? Math.abs(entry - target) / entry * 100 : null;
     const notionalUsdt = margin * leverage;
-    const estimatedStopLossUsdt = notionalUsdt * stopLossPctNotional / 100;
-    const rewardRiskNet = targetGainPctNotional > 0 ? targetGainPctNotional / stopLossPctNotional : 0;
-    if (riskOnMarginPct > riskCapPct + 1e-9) return { ...invalid, reason: 'LEVERAGED_STOP_RISK_EXCEEDS_TIER_CAP', totalCostBps, riskOnMarginPct, riskBudgetUsdt, notionalUsdt, estimatedStopLossUsdt, rewardRiskNet };
-    if (estimatedStopLossUsdt > riskBudgetUsdt + 1e-9) return { ...invalid, reason: 'ESTIMATED_LOSS_EXCEEDS_TRADE_RISK_BUDGET', totalCostBps, riskOnMarginPct, riskBudgetUsdt, notionalUsdt, estimatedStopLossUsdt, rewardRiskNet };
-    if (rewardRiskNet < 1) return { ...invalid, reason: 'NET_REWARD_RISK_BELOW_1', totalCostBps, riskOnMarginPct, riskBudgetUsdt, notionalUsdt, estimatedStopLossUsdt, rewardRiskNet };
+    const quantityXrp = entry > 0 ? notionalUsdt / entry : NaN;
+    const estimatedStopLossUsdt = notionalUsdt * stopDistancePct / 100;
+    const rewardRiskNet = targetDistancePct !== null && stopDistancePct > 0 ? targetDistancePct / stopDistancePct : null;
+    const valid = directionValid && entry > 0 && margin > 0 && leverage > 0 && Number.isFinite(leverage) &&
+      Number.isFinite(notionalUsdt) && notionalUsdt > 0 && Number.isFinite(stopDistancePct) && stopDistancePct > 0;
     return {
-      ...invalid, accepted: true, reason: 'MANUAL_PAPER_TRADE_RISK_GATE_PASSED',
-      totalCostBps, riskOnMarginPct, riskBudgetUsdt, notionalUsdt, estimatedStopLossUsdt,
-      rewardRiskNet, quantityXrp: notionalUsdt / entry,
-      volatilityFactor: volatilityRiskFactor(atrPct), feeRoundTripBps: feePerSideBps * 2,
-      slippageRoundTripBps: slippagePerSideBps * 2, spreadBps, fundingBufferBps,
-      stopLossPctNotional, targetGainPctNotional, marginUsdt: margin, leverage
+      accepted: valid,
+      reason: valid ? 'MANUAL_PAPER_TRADE_OPERATOR_ACCEPTED' : 'MANUAL_REQUIRES_VALID_ENTRY_MARGIN_LEVERAGE_AND_STOP',
+      side, entry, stop, target: target > 0 ? target : null, marginUsdt: margin, leverage,
+      notionalUsdt, quantityXrp, stopDistancePct, targetDistancePct,
+      estimatedStopLossUsdt, riskOnMarginPct: stopDistancePct * leverage,
+      riskBudgetUsdt: null, riskCapPct: null, totalCostBps: null,
+      rewardRiskNet, volatilityCap: null, leverageCapByVolatility: null,
+      liquidationCheck: 'NOT_VERIFIED_CROSS_MARGIN', executionMode: 'PAPER_ONLY'
     };
   }
 
@@ -482,13 +461,10 @@
       };
     }
 
-    const requiredMarginUsdt = riskBudgetUsdt / (riskOnPositionMarginPct / 100);
-    if (!(requiredMarginUsdt > 0)) {
-      return { ...base, reason: 'INVALID_POSITION_MARGIN', selectedLeverage: selected };
-    }
-    // Never use more than the existing 25% agent allocation. When the risk
-    // budget would require more margin, use the capped margin; loss stays below budget.
-    const positionMarginUsdt = Math.min(agentAllocation, requiredMarginUsdt);
+    // Fixed sizing: every BOT entry consumes exactly 25% of equity as margin.
+    // The caller enforces a maximum aggregate active margin of 50% (two tranches).
+    const requiredMarginUsdt = agentAllocation;
+    const positionMarginUsdt = agentAllocation;
     const notionalUsdt = positionMarginUsdt * selected;
     const estimatedLossUsdt = notionalUsdt * totalLossPctNotional / 100;
     const actualRiskOnMarginPct = estimatedLossUsdt / positionMarginUsdt * 100;
