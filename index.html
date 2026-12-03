@@ -179,7 +179,11 @@
 <div class="row"><span>Candidato strutturale</span><b id="structureCandidate">WAIT</b></div>
 <div class="row"><span>Gate ingressi BOT</span><b id="structureAuthorization">BLOCCATO · attendo struttura</b></div>
 <div class="row"><span>Motivazione</span><b id="structureReason">In attesa di candele chiuse 1h/15m/5m</b></div>
-<div class="notice">BUILD TEMPORANEA · GATE STRUTTURALE ATTIVO. Un ingresso BOT richiede contesto 1h e 15m confermato, prezzo al bordo coerente su entrambi e reazione 5m chiusa. Se manca un solo requisito, Variant C viene registrata ma l'apertura PAPER viene bloccata. Le entrate manuali restano separate.</div>
+<div class="row"><span>Feed / backfill 5m</span><b id="signalFeedState">IN ATTESA</b></div>
+<div class="row"><span>Ultima chiusura XRP 5m</span><b id="signalFeedLast5m">—</b></div>
+<div class="row"><span>BTC 15m chiuse</span><b id="signalFeedBtc15m">—</b></div>
+<div class="row"><span>Gap 5m / 15m rilevati</span><b id="signalFeedGaps">—</b></div>
+<div class="notice">H1 definisce il contesto direzionale; M15 individua canale/range e posizione; M5 conferma la reazione su candela chiusa. H1 non deve essere sullo stesso bordo M15, ma un prezzo fuori dall'inviluppo H1 confermato resta bloccato. Le candele recuperate dopo una disconnessione aggiornano lo storico ma non generano ingressi retroattivi.</div>
 </div>
 <div class="section"><h2>CONTRIBUTI AL PUNTEGGIO</h2><div class="row"><span>Trend EMA 9/21</span><b id="cTrend">—</b></div><div class="row"><span>Momentum · ROC 6</span><b id="cMomentum">—</b></div><div class="row"><span>RSI 14</span><b id="cRsi">—</b></div><div class="row"><span>Relative volume</span><b id="cVolume">—</b></div><div class="row"><span>BTC direction</span><b id="cBtc">—</b></div><div class="row"><span>Efficiency ratio</span><b id="cEr">—</b></div><div class="notice" id="signalReason">Motivazione in attesa dei dati.</div></div>
 <div class="section"><h2>ADAPTIVE EXIT ENGINE · SHADOW MODE</h2>
@@ -249,11 +253,12 @@
 
 
 <span id="trend" hidden></span>
-<div class="foot">XRP QUANT TERMINAL · BUILD 0.9.13-TEMP SESSION JOURNAL CONTROL · SHADOW ONLY</div></main>
+<div class="foot">XRP QUANT TERMINAL · BUILD 0.9.14-TEMP STRUCTURE CONTEXT + FEED RECOVERY · SHADOW ONLY</div></main>
 <script src="./chart-engine.js"></script>
 <script src="./entry-engine.js"></script>
 <script src="./cockpit-core.js"></script>
 <script src="./bybit-live-feed.js"></script>
+<script src="./market-data-recovery.js"></script>
 <script src="./trade-reconciliation.js"></script>
 <script>
 const $=x=>document.getElementById(x);let ws,wsPingTimer=null,reconnectTimer=null,tickerFallbackInFlight=false,lastTickerRestAt=0,lastFeedSource='—',lastWsTickerAt=0,rows=[],btcRows=[],lastTick=null,bid=NaN,ask=NaN,marketDataAt=0,orderbookAt=0,retry=1000;let hybridState={candle:0,side:'WAIT',count:0,armed:false,lastClosed:0};let currentSignal=null;let currentStructure=null;let shadowPosition=null;let shadowTrades=[];let simControlPositionId=null;const EXIT_KEY='xrpQuantExitJournalV090';try{const savedExit=JSON.parse(localStorage.getItem(EXIT_KEY)||'{}');if(Array.isArray(savedExit)){shadowTrades=savedExit;}else{shadowTrades=Array.isArray(savedExit.trades)?savedExit.trades:[];shadowPosition=savedExit.active||null;}}catch(e){shadowTrades=[];shadowPosition=null;}
@@ -276,13 +281,13 @@ function atr(a){if(a.length<15)return null;let t=[];for(let i=1;i<a.length;i++){
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function predictability(closes,candles){if(closes.length<30)return {score:0,er:0,coh:0,reg:0};let n=20,net=Math.abs(closes.at(-1)-closes.at(-1-n)),path=0;for(let i=closes.length-n;i<closes.length;i++)path+=Math.abs(closes[i]-closes[i-1]);let er=path?net/path:0,diffs=[];for(let i=closes.length-n;i<closes.length;i++)diffs.push(closes[i]-closes[i-1]);let same=diffs.filter(x=>Math.sign(x)===Math.sign(diffs[diffs.length-1])&&Math.abs(x)>0).length,coh=same/n,trs=[];for(let i=candles.length-20;i<candles.length;i++){let z=candles[i],pr=candles[i-1];trs.push(Math.max(+z[2]- +z[3],Math.abs(+z[2]- +pr[4]),Math.abs(+z[3]- +pr[4])))}let mean=trs.reduce((a,b)=>a+b,0)/trs.length,sd=Math.sqrt(trs.reduce((a,b)=>a+(b-mean)**2,0)/trs.length),reg=mean?clamp(1-sd/mean,0,1):0;return {score:Math.round(100*(.45*er+.35*coh+.20*reg)),er,coh,reg}}
 
-const BUILD_VERSION='0.9.13-TEMP';
-const DATA_SESSION_KEY='xrpQuantDataSessionV0913';
+const BUILD_VERSION='0.9.14-TEMP';
+const DATA_SESSION_KEY='xrpQuantDataSessionV0914';
 function makeDataSession(){const d=new Date();return{buildVersion:BUILD_VERSION,sessionId:window.CockpitCore?.makeId('RUN')||('RUN-'+Date.now()),sessionDate:d.toISOString().slice(0,10),sessionStartedAt:d.getTime()};}
 function loadDataSession(){try{const saved=JSON.parse(localStorage.getItem(DATA_SESSION_KEY)||'null'),today=new Date().toISOString().slice(0,10);if(saved&&saved.buildVersion===BUILD_VERSION&&saved.sessionDate===today&&saved.sessionId)return saved;}catch(e){}const next=makeDataSession();try{localStorage.setItem(DATA_SESSION_KEY,JSON.stringify(next));}catch(e){}return next;}
 let dataSession=loadDataSession();
 if(window.CockpitCore?.setSessionContext)CockpitCore.setSessionContext(dataSession);
-function beginNewDataSession(){dataSession=makeDataSession();try{localStorage.setItem(DATA_SESSION_KEY,JSON.stringify(dataSession));}catch(e){}CockpitCore?.setSessionContext?.(dataSession);renderDataSessionInfo();}
+function beginNewDataSession(){dataSession=makeDataSession();sessionFirstCandleTime=Math.floor(Number(dataSession.sessionStartedAt)/300000)*300000;lastLoggedCandleTime=0;try{localStorage.setItem(DATA_SESSION_KEY,JSON.stringify(dataSession));}catch(e){}CockpitCore?.setSessionContext?.(dataSession);renderDataSessionInfo();}
 function renderDataSessionInfo(){const el=$('journalSessionInfo');if(el&&dataSession)el.textContent=`${dataSession.buildVersion} · ${dataSession.sessionDate} · ${dataSession.sessionId}`;}
 let journalResetInProgress=false;
 const LOG_KEY='xrpQuantSignalLog_v06';
@@ -379,8 +384,10 @@ function renderTradeJournal(){
  const more=$('journalLoadMore');if(more){more.style.display=count>visible.length?'block':'none';more.textContent=`Carica altri ${Math.min(25,count-visible.length)} trade (${visible.length}/${count})`;}
 }
 
-let lastLoggedCandleTime=0;
+let lastLoggedCandleTime=signalLog.filter(x=>x.sessionId===dataSession.sessionId&&x.buildVersion===BUILD_VERSION&&Number.isFinite(Number(x.candleTime))).reduce((latest,x)=>Math.max(latest,Number(x.candleTime)),0);
+let sessionFirstCandleTime=Math.floor(Number(dataSession.sessionStartedAt||Date.now())/300000)*300000;
 let cockpitRefreshTimer=null;
+let marketSyncInFlight=false, lastMarketSyncAt=0, lastXrpWs5mAt=0, lastBtcWs15mAt=0, lastMarketSyncSource='NOT_SYNCED', lastMarketSyncError='', wsConnectionCount=0, lastWsDisconnectAt=0, lastWsDisconnectReason='', lastAppHiddenAt=0;
 function scheduleCockpitRefresh(){if(cockpitRefreshTimer!==null)return;cockpitRefreshTimer=setTimeout(()=>{cockpitRefreshTimer=null;if(typeof refreshCockpit==='function')refreshCockpit();},300);}
 function logCockpitEvent(event){
  if(!window.CockpitCore||journalResetInProgress)return;
@@ -394,17 +401,17 @@ function buildLeveragePlan(entry,atrValue){
 }
 function analyseCurrentStructure(referencePrice,asOfTime){
  if(!window.EntryEngine||!window.ChartCockpit)return null;
- try{return EntryEngine.analyze(ChartCockpit.getCandles('60'),ChartCockpit.getCandles('15'),referencePrice,asOfTime,ChartCockpit.getCandles('5'));}catch(error){return {schema:'xrp-quant-structure-diagnostics/v2',engineVersion:EntryEngine.version,mode:'OBSERVE_ONLY',ready:false,higherTimeframe:{direction:'UNKNOWN',status:'ANALYSIS_ERROR',sampleCandles:0},fifteenMinute:{regime:'UNKNOWN',status:'ANALYSIS_ERROR',sampleCandles:0,location:'UNKNOWN'},advisory:{action:'WAIT',allowedSides:[],reasonCodes:['STRUCTURE_ANALYSIS_ERROR']},fiveMinuteTrigger:{status:'WAIT',confirmed:false,reasonCodes:['STRUCTURE_ANALYSIS_ERROR']},candidate:{action:'WAIT',side:null,confirmed:false,mode:'OBSERVE_ONLY',reasonCodes:['STRUCTURE_ANALYSIS_ERROR']},error:String(error.message||error)};}
+ try{return EntryEngine.analyze(ChartCockpit.getCandles('60'),ChartCockpit.getCandles('15'),referencePrice,asOfTime,ChartCockpit.getCandles('5'));}catch(error){return {schema:'xrp-quant-structure-diagnostics/v4',engineVersion:EntryEngine.version,mode:'OBSERVE_ONLY',ready:false,higherTimeframe:{direction:'UNKNOWN',status:'ANALYSIS_ERROR',sampleCandles:0},fifteenMinute:{regime:'UNKNOWN',status:'ANALYSIS_ERROR',sampleCandles:0,location:'UNKNOWN'},advisory:{action:'WAIT',allowedSides:[],reasonCodes:['STRUCTURE_ANALYSIS_ERROR']},fiveMinuteTrigger:{status:'WAIT',confirmed:false,reasonCodes:['STRUCTURE_ANALYSIS_ERROR']},candidate:{action:'WAIT',side:null,confirmed:false,mode:'OBSERVE_ONLY',reasonCodes:['STRUCTURE_ANALYSIS_ERROR']},error:String(error.message||error)};}
 }
 function renderStructureDiagnostics(snapshot){
  if(!snapshot)return;
  const h1=snapshot.higherTimeframe||{},m15=snapshot.fifteenMinute||{},ad=snapshot.advisory||{};
  const set=(id,value)=>{const el=$(id);if(el)el.textContent=String(value??'—');};
- set('structureH1',`${h1.direction||'UNKNOWN'} · ${h1.regime||'UNKNOWN'} · ${h1.location||'UNKNOWN'}`);
+ set('structureH1',`${h1.direction||'UNKNOWN'} · ${h1.regime||'UNKNOWN'} · ${h1.location||'UNKNOWN'} · ${h1.status||'N/D'}`);
  set('structureM15',`${m15.regime||'UNKNOWN'} · ${m15.status||'N/D'}`);
  set('structureLocation',`H1 ${h1.location||'UNKNOWN'} · M15 ${m15.locationRatio===null||m15.locationRatio===undefined?(m15.location||'UNKNOWN'):`${m15.location} ${(Number(m15.locationRatio)*100).toFixed(0)}%`}`);
- set('structureTouches',`${m15.upperTouches??0} / ${m15.lowerTouches??0}`);
- set('structureAdvice',ad.action||'WAIT');
+ set('structureTouches',`${m15.upperTouches??0} / ${m15.lowerTouches??0} · swing ${m15.swingHighs??0}/${m15.swingLows??0}`);
+ set('structureAdvice',`${ad.action||'WAIT'} · contesto ${ad.contextBias||'UNKNOWN'}`);
  const trigger=snapshot.fiveMinuteTrigger||{};const candidate=snapshot.candidate||{};
  set('structureTrigger',`${trigger.status||'WAIT'}${trigger.side?' · '+trigger.side:''}`);
  set('structureCandidate',`${candidate.action||'WAIT'}${candidate.side?' · '+candidate.side:''}`);
@@ -412,50 +419,167 @@ function renderStructureDiagnostics(snapshot){
 }
 function recordClosedCandle(){
  if(journalResetInProgress)return;
- if(rows.length<60||btcRows.length<22)return;
+ if(!rows.length)return;
  // Bybit keeps the currently-forming candle at the end; decisions use the closed candle only.
- const closed=rows.filter(c=>c[6]===true&&+c[0]>lastLoggedCandleTime);
+ const loggedTimes=new Set(signalLog.filter(x=>x.sessionId===dataSession.sessionId&&x.buildVersion===BUILD_VERSION).map(x=>Number(x.candleTime)));
+ const closed=window.MarketDataRecovery?MarketDataRecovery.getUnloggedClosedRows(rows,loggedTimes,sessionFirstCandleTime):rows.filter(c=>c[6]===true&&Number.isFinite(Number(c[0]))&&+c[0]>=sessionFirstCandleTime&&!loggedTimes.has(+c[0])).sort((a,b)=>+a[0]-+b[0]);
  if(!closed.length)return;
  closed.sort((a,b)=>+a[0]-+b[0]);
  for(const candle of closed){
   const ts=+candle[0];
-  if(!Number.isFinite(ts)||signalLog.some(x=>x.candleTime===ts)){lastLoggedCandleTime=Math.max(lastLoggedCandleTime,ts);continue;}
+  const execution=window.MarketDataRecovery?MarketDataRecovery.classifyExecution(ts,Date.now(),300000,90000,candle[7]||'UNKNOWN'):{executionEligible:false,source:'UNAVAILABLE',reason:'MARKET_DATA_RECOVERY_MODULE_UNAVAILABLE',ageMs:null,closeMs:ts+300000};
+  if(!Number.isFinite(ts)||loggedTimes.has(ts)){lastLoggedCandleTime=Math.max(lastLoggedCandleTime,ts);continue;}
   const idx=rows.findIndex(x=>+x[0]===ts);
-  if(idx<59)continue;
-  const sample=rows.slice(0,idx+1),cl=sample.map(x=>+x[4]),vols=sample.map(x=>+x[5]||0);
+  if(idx<0)continue;
+  const sample=rows.slice(0,idx+1);
+  const historyReady=window.MarketDataRecovery?.hasContiguousClosedRows(sample,300000,60)===true;
+  if(!historyReady){
+   const entry=+candle[4],structure=analyseCurrentStructure(entry,ts+300000),eventId=CockpitCore.makeId('EVT');
+   const confirmedCount=sample.filter(x=>x[6]===true).length;
+   const reason=confirmedCount<60?'INSUFFICIENT_XRP_5M_HISTORY':'XRP_5M_HISTORY_GAP';
+   const variants={A:'WAIT',B:'WAIT',C:'WAIT'};
+   const decisionEvent={eventId,createdAt:Date.now(),marketTime:ts+300000,eventType:'SIGNAL_DECISION',source:execution.source==='LIVE_CLOSE'?'BYBIT_PUBLIC_WEBSOCKET':'REST_OR_WEBSOCKET_CATCHUP',engineVersion:'0.9.14-temp-structure-context-and-feed-recovery',marketSnapshot:{symbol:'XRPUSDT',timeframe:'5m',candleStart:ts,candleCloseTime:ts+300000,price:entry,executionSource:execution.source,executionEligible:false,barAgeMs:execution.ageMs,historyBars:sample.length,historyRequired:60,structure},signal:{longScore:0,shortScore:0,predictability:0,variants,components:{dataQuality:{historyBars:sample.length,historyRequired:60,contiguous:false}}},decision:{action:'WAIT_DATA_WARMUP',side:'WAIT',executionEligible:false,executionSource:execution.source,reasonCodes:[reason],structureMode:'MULTI_TF_STRUCTURAL_VETO'},leverageRiskGate:null};
+   const btcSample=btcRows.filter(x=>x[6]===true&&Number(x[0])+900000<=ts+300000);
+   const recovery=window.MarketDataRecovery;
+   const feedHealth={xrp5mLatestClosed:recovery?.latestConfirmedStart(sample)??null,btc15mLatestClosed:recovery?.latestConfirmedStart(btcSample)??null,xrp5mSampleCandles:confirmedCount,btc15mSampleCandles:btcSample.length,btc15mAvailable:recovery?.hasContiguousClosedRows(btcSample,900000,22)===true,xrp5mGaps:recovery?.countGaps(sample,300000,60*300000)??null,btc15mGaps:recovery?.countGaps(btcSample,900000,22*900000)??null,executionSource:execution.source,historyReady:false,historyReason:reason};
+   signalLog.push({time:Date.now(),candleTime:ts,entry,long:0,short:0,predictability:0,er:0,variants,structure,structuralAuthorization:{authorized:false,reasonCodes:[reason]},feedHealth,executionClass:execution.source,executionEligible:false,executionAgeMs:execution.ageMs,outcomes:{},auditEventId:eventId,buildVersion:BUILD_VERSION,sessionId:dataSession.sessionId,sessionDate:dataSession.sessionDate,sessionStartedAt:dataSession.sessionStartedAt});
+   logCockpitEvent(decisionEvent);loggedTimes.add(ts);lastLoggedCandleTime=Math.max(lastLoggedCandleTime,ts);continue;
+  }
+  const cl=sample.map(x=>+x[4]),vols=sample.map(x=>+x[5]||0);
   const e9=ema(cl.slice(-80),9),e21=ema(cl.slice(-100),21),rv=rsi(cl),roc=(cl.at(-1)/cl.at(-7)-1)*100;
   const volAvg=vols.slice(-21,-1).reduce((a,b)=>a+b,0)/20,relVol=volAvg?vols.at(-1)/volAvg:1;
-  const btcClosed=btcRows.filter(x=>x[6]===true),btcSample=btcClosed.length>=22?btcClosed:btcRows;
-  const btc=btcSample.map(x=>+x[4]),btcUp=ema(btc,9)>ema(btc,21),pred=predictability(cl,sample);
+  const decisionCloseTime=ts+300000;
+  const btcSample=btcRows.filter(x=>x[6]===true&&Number(x[0])+900000<=decisionCloseTime);
+  const btc=btcSample.map(x=>+x[4]),btc15mReady=window.MarketDataRecovery?.hasContiguousClosedRows(btcSample,900000,22)===true,btcUp=btc15mReady?ema(btc,9)>ema(btc,21):null,pred=predictability(cl,sample);
   const tL=e9>e21?20:0,tS=e9<e21?20:0,mL=roc>0?clamp(roc/.12*25,0,25):0,mS=roc<0?clamp(-roc/.12*25,0,25):0;
-  const rL=rv>=50&&rv<=70?15:rv>70&&rv<78?8:0,rS=rv<=50&&rv>=30?15:rv<30&&rv>22?8:0,v=relVol>=1.15?15:relVol>=.9?8:0,bL=btcUp?10:0,bS=btcUp?0:10;
+  const rL=rv>=50&&rv<=70?15:rv>70&&rv<78?8:0,rS=rv<=50&&rv>=30?15:rv<30&&rv>22?8:0,v=relVol>=1.15?15:relVol>=.9?8:0,bL=btcUp===true?10:0,bS=btcUp===false?10:0;
   const long=Math.round(clamp(tL+mL+rL+v+bL,0,100)),short=Math.round(clamp(tS+mS+rS+v+bS,0,100));
   const variants={A:strategyPick(long,short,35,10),B:strategyPick(long,short,30,5),C:strategyPick(long,short,pred.score>=65?25:pred.score>=40?30:40,5)};
   const atrValue=atr(sample),entry=+candle[4],recent=sample.slice(-21,-1);
   const structure=analyseCurrentStructure(entry,ts+300000);currentStructure=structure;renderStructureDiagnostics(structure);
   const target=recent.length>=10?(variants.C==='SHORT'?Math.min(...recent.map(c=>+c[3])):Math.max(...recent.map(c=>+c[2]))):entry+(variants.C==='SHORT'?-1:1)*(atrValue||entry*.002)*2;
-  const plan=variants.C!=='WAIT'?buildLeveragePlan(entry,atrValue):null;if(plan)plan.stopModel='ATR_1_5_ON_CONFIRMED_5M_NOT_STRUCTURAL';
+  const plan=variants.C!=='WAIT'&&execution.executionEligible?buildLeveragePlan(entry,atrValue):null;if(plan)plan.stopModel='ATR_1_5_ON_CONFIRMED_5M_NOT_STRUCTURAL';
   const eventId=CockpitCore.makeId('EVT');
   const decisionEvent={
-   eventId,createdAt:Date.now(),marketTime:ts+300000,eventType:'SIGNAL_DECISION',source:'BYBIT_PUBLIC_WEBSOCKET',engineVersion:'0.9.13-temp-session-journal-reset',
-   marketSnapshot:{symbol:'XRPUSDT',timeframe:'5m',candleStart:ts,candleCloseTime:ts+300000,price:entry,atr:atrValue,atrPct:entry>0&&atrValue?atrValue/entry*100:null,spreadBps:(bid>0&&ask>0)?((ask-bid)/((ask+bid)/2))*10000:null,bid:bid||null,ask:ask||null,btc15m:{direction:btcUp?'UP':'DOWN',lastClosedTimestamp:btcSample.at(-1)?.[0]??null},structure},
-   signal:{longScore:long,shortScore:short,predictability:pred.score,efficiencyRatio:+pred.er.toFixed(4),threshold:pred.score>=65?25:pred.score>=40?30:40,variants,structureAdvisory:structure?.advisory||null,components:{trend:{long:tL,short:tS},momentum:{long:+mL.toFixed(2),short:+mS.toFixed(2)},rsi:{value:rv,long:rL,short:rS},relativeVolume:{value:+relVol.toFixed(3),score:v},btc:{up:btcUp,long:bL,short:bS}}},
-   decision:{action:variants.C==='WAIT'?'WAIT':'STRUCTURAL_GATE_PENDING',side:variants.C,reasonCodes:variants.C==='WAIT'?['VARIANT_C_WAIT']:['VARIANT_C_CLOSED_SIGNAL','STRUCTURAL_GATE_PENDING'],structureMode:'MULTI_TF_STRUCTURAL_VETO',structuralAdvisory:structure?.advisory?.action||'WAIT',structuralCandidate:structure?.candidate?.action||'WAIT',structuralCandidateSide:structure?.candidate?.side||null,structuralTrigger:structure?.fiveMinuteTrigger?.status||'WAIT',structuralAuthorization:structure?.authorization?.[variants.C]?.authorized===true,structuralReasonCodes:structure?.candidate?.reasonCodes||structure?.advisory?.reasonCodes||[]},
+   eventId,createdAt:Date.now(),marketTime:ts+300000,eventType:'SIGNAL_DECISION',source:execution.source==='LIVE_CLOSE'?'BYBIT_PUBLIC_WEBSOCKET':'REST_OR_WEBSOCKET_CATCHUP',engineVersion:'0.9.14-temp-structure-context-and-feed-recovery',
+   marketSnapshot:{symbol:'XRPUSDT',timeframe:'5m',candleStart:ts,candleCloseTime:ts+300000,executionSource:execution.source,executionEligible:execution.executionEligible,barAgeMs:execution.ageMs,price:entry,atr:atrValue,atrPct:entry>0&&atrValue?atrValue/entry*100:null,spreadBps:execution.executionEligible&&bid>0&&ask>0?((ask-bid)/((ask+bid)/2))*10000:null,bid:execution.executionEligible&&Number.isFinite(bid)?bid:null,ask:execution.executionEligible&&Number.isFinite(ask)?ask:null,btc15m:{direction:btc.length>=22?(btcUp?'UP':'DOWN'):'UNKNOWN',sampleCandles:btcSample.length,lastClosedTimestamp:btcSample.at(-1)?.[0]??null},structure},
+   signal:{longScore:long,shortScore:short,predictability:pred.score,efficiencyRatio:+pred.er.toFixed(4),threshold:pred.score>=65?25:pred.score>=40?30:40,variants,structureAdvisory:structure?.advisory||null,components:{trend:{long:tL,short:tS},momentum:{long:+mL.toFixed(2),short:+mS.toFixed(2)},rsi:{value:rv,long:rL,short:rS},relativeVolume:{value:+relVol.toFixed(3),score:v},btc:{up:btcUp,long:bL,short:bS,available:btc.length>=22,sampleCandles:btcSample.length,reason:btc.length>=22?null:'BTC_15M_HISTORY_UNAVAILABLE_SCORE_NEUTRAL'}}},
+   decision:{action:variants.C==='WAIT'?'WAIT':'STRUCTURAL_GATE_PENDING',side:variants.C,executionEligible:execution.executionEligible,executionSource:execution.source,reasonCodes:variants.C==='WAIT'?['VARIANT_C_WAIT']:['VARIANT_C_CLOSED_SIGNAL','STRUCTURAL_GATE_PENDING'],structureMode:'MULTI_TF_STRUCTURAL_VETO',structuralAdvisory:structure?.advisory?.action||'WAIT',structuralCandidate:structure?.candidate?.action||'WAIT',structuralCandidateSide:structure?.candidate?.side||null,structuralTrigger:structure?.fiveMinuteTrigger?.status||'WAIT',structuralAuthorization:structure?.authorization?.[variants.C]?.authorized===true,structuralReasonCodes:structure?.candidate?.reasonCodes||structure?.advisory?.reasonCodes||[]},
    leverageRiskGate:plan
   };
   const structuralAuthorization=variants.C!=='WAIT'&&window.EntryEngine?.authorizeSignal?EntryEngine.authorizeSignal(structure,variants.C):{authorized:false,reasonCodes:['VARIANT_C_WAIT']};
-  decisionEvent.decision.action=variants.C==='WAIT'?'WAIT':structuralAuthorization.authorized?'SHADOW_CANDIDATE':'WAIT_STRUCTURAL_GATE';
   decisionEvent.decision.structuralAuthorization=structuralAuthorization.authorized===true;
-  decisionEvent.decision.reasonCodes=variants.C==='WAIT'?['VARIANT_C_WAIT']:(structuralAuthorization.authorized?['VARIANT_C_SIGNAL','H1_M15_EDGE_AND_5M_REACTION_CONFIRMED']:['VARIANT_C_SIGNAL_BLOCKED_BY_STRUCTURE',...(structuralAuthorization.reasonCodes||[])]);
-  signalLog.push({time:Date.now(),candleTime:ts,entry,long,short,predictability:pred.score,er:+pred.er.toFixed(4),variants,structure,structuralAuthorization,outcomes:{},auditEventId:eventId,buildVersion:BUILD_VERSION,sessionId:dataSession.sessionId,sessionDate:dataSession.sessionDate,sessionStartedAt:dataSession.sessionStartedAt});
+  if(variants.C==='WAIT'){
+   decisionEvent.decision.action='WAIT';decisionEvent.decision.reasonCodes=['VARIANT_C_WAIT'];
+  }else if(!structuralAuthorization.authorized){
+   decisionEvent.decision.action='WAIT_STRUCTURAL_GATE';decisionEvent.decision.reasonCodes=['VARIANT_C_SIGNAL_BLOCKED_BY_STRUCTURE',...(structuralAuthorization.reasonCodes||[])];
+  }else if(!execution.executionEligible){
+   decisionEvent.decision.action='RECOVERED_SIGNAL_NOT_EXECUTED';decisionEvent.decision.reasonCodes=['STRUCTURE_AUTHORIZED_BUT_CATCHUP_BAR_NOT_EXECUTED',execution.reason];
+  }else{
+   decisionEvent.decision.action='SHADOW_CANDIDATE';decisionEvent.decision.reasonCodes=['VARIANT_C_SIGNAL','H1_CONTEXT_M15_EDGE_AND_5M_REACTION_CONFIRMED'];
+  }
+  const feedHealth={xrp5mLatestClosed:MarketDataRecovery.latestConfirmedStart(sample),btc15mLatestClosed:MarketDataRecovery.latestConfirmedStart(btcSample),xrp5mSampleCandles:sample.filter(x=>x[6]===true).length,btc15mSampleCandles:btcSample.length,btc15mAvailable:btc15mReady,xrp5mGaps:MarketDataRecovery.countGaps(sample,300000,60*300000),btc15mGaps:MarketDataRecovery.countGaps(btcSample,900000,22*900000),executionSource:execution.source};
+  signalLog.push({time:Date.now(),candleTime:ts,entry,long,short,predictability:pred.score,er:+pred.er.toFixed(4),variants,structure,structuralAuthorization,feedHealth,executionClass:execution.source,executionEligible:execution.executionEligible,executionAgeMs:execution.ageMs,outcomes:{},auditEventId:eventId,buildVersion:BUILD_VERSION,sessionId:dataSession.sessionId,sessionDate:dataSession.sessionDate,sessionStartedAt:dataSession.sessionStartedAt});
+  loggedTimes.add(ts);
   logCockpitEvent(decisionEvent);
-  if(variants.C!=='WAIT'&&structuralAuthorization.authorized){openShadowPosition({candleTime:ts,entry,variants,atr:atrValue,target,eventId,leveragePlan:plan,structure,structuralAuthorization});}
-  else if(variants.C!=='WAIT')logCockpitEvent({eventType:'STRUCTURAL_ENTRY_REJECTED',relatedEventId:eventId,side:variants.C,entry,reasonCodes:structuralAuthorization.reasonCodes||['STRUCTURE_GATE_REJECTED'],higherTimeframe:structure?.higherTimeframe||null,fifteenMinute:structure?.fifteenMinute||null,advisory:structure?.advisory||null,fiveMinuteTrigger:structure?.fiveMinuteTrigger||null,executionAuthorized:false});
+  if(variants.C!=='WAIT'&&structuralAuthorization.authorized&&execution.executionEligible){
+   openShadowPosition({candleTime:ts,entry,variants,atr:atrValue,target,eventId,leveragePlan:plan,structure,structuralAuthorization,executionEligible:true});
+  }else if(variants.C!=='WAIT'&&structuralAuthorization.authorized){
+   logCockpitEvent({eventType:'RECOVERED_SIGNAL_NOT_EXECUTED',relatedEventId:eventId,side:variants.C,entry,executionSource:execution.source,barAgeMs:execution.ageMs,reasonCodes:[execution.reason],executionAuthorized:false});
+  }else if(variants.C!=='WAIT')logCockpitEvent({eventType:'STRUCTURAL_ENTRY_REJECTED',relatedEventId:eventId,side:variants.C,entry,reasonCodes:structuralAuthorization.reasonCodes||['STRUCTURE_GATE_REJECTED'],higherTimeframe:structure?.higherTimeframe||null,fifteenMinute:structure?.fifteenMinute||null,advisory:structure?.advisory||null,fiveMinuteTrigger:structure?.fiveMinuteTrigger||null,executionAuthorized:false});
   lastLoggedCandleTime=Math.max(lastLoggedCandleTime,ts);
  }
  if(signalLog.length>2000)signalLog=signalLog.slice(-2000);
  persistLog();renderJournal();
 }
+
+function latestClosedRow(rowsBuffer){
+ if(!Array.isArray(rowsBuffer))return null;
+ const closed=rowsBuffer.filter(row=>Array.isArray(row)&&row[6]===true&&Number.isFinite(Number(row[0]))).sort((a,b)=>a[0]-b[0]);
+ return closed.length?closed[closed.length-1]:null;
+}
+function renderMarketDataDiagnostics(){
+ const xrp=latestClosedRow(rows),btc=latestClosedRow(btcRows);
+ const set=(id,value)=>{const el=$(id);if(el)el.textContent=String(value??'—');};
+ const age5=xrp?Math.max(0,Date.now()-(Number(xrp[0])+300000)):Infinity;
+ const age15=btc?Math.max(0,Date.now()-(Number(btc[0])+900000)):Infinity;
+ const socketOpen=typeof WebSocket!=='undefined'&&ws&&ws.readyState===WebSocket.OPEN;
+ const xrpStale=age5>360000;const btcStale=age15>1080000;
+ const status=lastMarketSyncError?(lastMarketSyncError.startsWith('PARTIAL:')?'SYNC PARTIAL':'SYNC ERROR'):xrpStale?'XRP 5M STALE':btcStale?'BTC 15M SECONDARY STALE':socketOpen?'WS CONNECTED':'REST / WS WAIT';
+ const ws5=lastXrpWs5mAt?`${Math.round((Date.now()-lastXrpWs5mAt)/1000)}s`:'N/D';
+ const ws15=lastBtcWs15mAt?`${Math.round((Date.now()-lastBtcWs15mAt)/1000)}s`:'N/D';
+ set('signalFeedState',`${status} · ${lastMarketSyncSource} · WS #${wsConnectionCount} · 5m ${ws5} · BTC15m ${ws15}${lastWsDisconnectAt?' · ultima chiusura '+new Date(lastWsDisconnectAt).toISOString()+' ('+lastWsDisconnectReason+')':''}${lastMarketSyncAt?' · sync '+Math.round((Date.now()-lastMarketSyncAt)/1000)+'s':''}`);
+ set('signalFeedLast5m',xrp?`${new Date(Number(xrp[0])+300000).toISOString()} · ${Math.round(age5/1000)}s`:'N/D');
+ set('signalFeedBtc15m',btc?`${new Date(Number(btc[0])+900000).toISOString()} · ${Math.round(age15/1000)}s`:'N/D');
+ const gaps5=window.MarketDataRecovery?MarketDataRecovery.countGaps(rows,300000):0;
+ const gaps15=window.MarketDataRecovery?MarketDataRecovery.countGaps(btcRows,900000):0;
+ set('signalFeedGaps',`${gaps5} / ${gaps15}`);
+}
+
+async function fetchMarketKlineRows(symbol,interval,intervalMs,limit){
+ const url=`https://api.bybit.com/v5/market/kline?category=linear&symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}`;
+ const response=await fetch(url,{cache:'no-store'});
+ if(!response.ok)throw new Error(`REST ${symbol} ${interval}m HTTP ${response.status}`);
+ const payload=await response.json();
+ if(payload.retCode!==0||!Array.isArray(payload.result?.list))throw new Error(payload.retMsg||`REST ${symbol} ${interval}m payload non valido`);
+ const normalized=MarketDataRecovery.fromBybitRestKlines(payload.result.list,intervalMs,Date.now(),5000);
+ const minimumConfirmed=symbol==='XRPUSDT'?60:22;
+ const health=MarketDataRecovery.validateBackfill(normalized,{intervalMs,nowMs:Date.now(),minConfirmed:minimumConfirmed,contiguousRequired:minimumConfirmed,maxAgeMs:intervalMs*2.5});
+ if(!health.valid)throw new Error(`REST ${symbol} ${interval}m backfill incompleto: ${health.reasons.join(', ')} (barre confermate ${health.confirmedCount}/${minimumConfirmed}, contigue ${health.contiguous===true?'sì':'no'})`);
+ return normalized;
+}
+async function recoverSignalBuffers(source='MANUAL_SYNC'){
+ if(!window.MarketDataRecovery){lastMarketSyncError='MODULE_UNAVAILABLE';renderMarketDataDiagnostics();throw new Error('MarketDataRecovery non disponibile');}
+ if(marketSyncInFlight)return {skipped:true};
+ marketSyncInFlight=true;lastMarketSyncError='';
+ const before5=latestClosedRow(rows),before15=latestClosedRow(btcRows);
+ const beforeTime5=before5?Number(before5[0]):null,beforeTime15=before15?Number(before15[0]):null;
+ const beforeGaps5=MarketDataRecovery.countGaps(rows,300000),beforeGaps15=MarketDataRecovery.countGaps(btcRows,900000);
+ try{
+  const results=await Promise.allSettled([
+   fetchMarketKlineRows('XRPUSDT','5',300000,200),
+   fetchMarketKlineRows('BTCUSDT','15',900000,80)
+  ]);
+  const errors=[];
+  if(results[0].status==='fulfilled')rows=MarketDataRecovery.mergeRows(rows,results[0].value,220);
+  else errors.push(`XRPUSDT 5m: ${String(results[0].reason?.message||results[0].reason)}`);
+  if(results[1].status==='fulfilled')btcRows=MarketDataRecovery.mergeRows(btcRows,results[1].value,120);
+  else errors.push(`BTCUSDT 15m: ${String(results[1].reason?.message||results[1].reason)}`);
+  if(errors.length===2)throw new Error(errors.join(' · '));
+  const newest5=latestClosedRow(rows),newest15=latestClosedRow(btcRows);
+  const latest5Start=newest5?Number(newest5[0]):null,latest15Start=newest15?Number(newest15[0]):null;
+  lastMarketSyncAt=Date.now();lastMarketSyncSource=source;
+  if(errors.length)lastMarketSyncError='PARTIAL: '+errors.join(' · ');
+  const afterGaps5=MarketDataRecovery.countGaps(rows,300000),afterGaps15=MarketDataRecovery.countGaps(btcRows,900000);
+  update();
+  logCockpitEvent({eventType:errors.length?'MARKET_DATA_BACKFILL_PARTIAL':'MARKET_DATA_BACKFILL_COMPLETE',source,previousLatestXrp5m:beforeTime5,latestXrp5m:latest5Start,previousLatestBtc15m:beforeTime15,latestBtc15m:latest15Start,previousGaps5m:beforeGaps5,gaps5m:afterGaps5,previousGapsBtc15m:beforeGaps15,gapsBtc15m:afterGaps15,xrpRows:rows.length,btcRows:btcRows.length,feedErrors:errors,executionAuthorized:false,reason:'REST history merged into the live buffers; unlogged closed candles are recovered without retroactive PAPER execution.'});
+  renderMarketDataDiagnostics();
+  return {xrpRows:rows.length,btcRows:btcRows.length,latest5Start,latest15Start,gaps5m:afterGaps5,gaps15m:afterGaps15,partial:errors.length>0,errors};
+ }catch(error){
+  lastMarketSyncError=String(error.message||error);lastMarketSyncAt=Date.now();lastMarketSyncSource=source;
+  logCockpitEvent({eventType:'MARKET_DATA_BACKFILL_FAILED',source,error:lastMarketSyncError,xrpRows:rows.length,btcRows:btcRows.length,executionAuthorized:false});
+  renderMarketDataDiagnostics();throw error;
+ }finally{marketSyncInFlight=false;}
+}
+
+async function resyncMarketData(source,options={}){
+ if(options.refreshChart===true&&window.ChartCockpit){
+  try{await ChartCockpit.loadHistory(['1','5','15','60']);}
+  catch(error){console.warn('Chart history refresh failed:',error);}
+ }
+ try{await recoverSignalBuffers(source);}
+ catch(error){const el=$('err');if(el)el.textContent='Storico segnali non recuperato: '+error.message;}
+ await reconcileActiveShadowTrade(source||'MARKET_DATA_RESYNC');
+}
+
+async function verifySignalFeedContinuity(){
+ if(marketSyncInFlight||document.visibilityState==='hidden')return;
+ const latest5=latestClosedRow(rows),latest15=latestClosedRow(btcRows);
+ const lag5=latest5?Date.now()-(Number(latest5[0])+300000):Infinity;
+ const lag15=latest15?Date.now()-(Number(latest15[0])+900000):Infinity;
+ if(lag5>360000||lag15>1080000||!latest5||!latest15)await resyncMarketData('PERIODIC_FEED_GAP_CHECK');
+}
+
 function settleOutcomes(){
  if(journalResetInProgress)return;
  if(!rows.length||!signalLog.length)return;
@@ -480,9 +604,14 @@ function settleOutcomes(){
  }
 }
 function exportJournal(){
- const lines=[['timestamp','candle_time','entry_price','long_score','short_score','predictability','A','B','C','structure_1h_direction','structure_1h_regime','structure_1h_location','structure_15m','structure_location','structure_advisory','structure_5m_trigger','structure_candidate','structure_candidate_side','structure_gate_long','structure_gate_short','structure_reason_codes','build_version','session_id','session_date','horizon_min','variant','gross_bps'].join(',')];
+ const lines=[['timestamp','candle_time','entry_price','long_score','short_score','predictability','A','B','C','structure_1h_direction','structure_1h_regime','structure_1h_status','structure_1h_trend_status','structure_1h_location','structure_1h_sample_candles','structure_15m','structure_15m_status','structure_15m_sample_candles','structure_15m_swing_highs','structure_15m_swing_lows','structure_15m_upper_touches','structure_15m_lower_touches','structure_location','structure_context_bias','structure_advisory','structure_5m_trigger','structure_5m_reason_codes','structure_candidate','structure_candidate_side','structure_gate_long','structure_gate_short','structure_reason_codes','xrp5m_sample_candles','btc15m_available','btc15m_sample_candles','xrp5m_gaps','btc15m_gaps','execution_class','execution_eligible','execution_age_ms','build_version','session_id','session_date','horizon_min','variant','gross_bps'].join(',')];
  const csvCell=value=>'\"'+String(value??'').replaceAll('\"','\"\"')+'\"';
- for(const ev of signalLog.filter(x=>x.sessionId===dataSession.sessionId)){for(const n of HORIZONS){for(const v of ['A','B','C']){let o=ev.outcomes?.[n]?.[v];lines.push([new Date(ev.time).toISOString(),new Date(ev.candleTime).toISOString(),ev.entry,ev.long,ev.short,ev.predictability,ev.variants.A,ev.variants.B,ev.variants.C,csvCell(ev.structure?.higherTimeframe?.direction),csvCell(ev.structure?.higherTimeframe?.regime),csvCell(ev.structure?.higherTimeframe?.location),csvCell(ev.structure?.fifteenMinute?.regime),csvCell(`H1:${ev.structure?.higherTimeframe?.location||'UNKNOWN'}|M15:${ev.structure?.fifteenMinute?.location||'UNKNOWN'}`),csvCell(ev.structure?.advisory?.action),csvCell(ev.structure?.fiveMinuteTrigger?.status),csvCell(ev.structure?.candidate?.action),csvCell(ev.structure?.candidate?.side),csvCell(ev.structure?.authorization?.LONG?.authorized),csvCell(ev.structure?.authorization?.SHORT?.authorized),csvCell((ev.structure?.candidate?.reasonCodes||ev.structure?.advisory?.reasonCodes||[]).join('|')),ev.buildVersion||'',ev.sessionId||'',ev.sessionDate||'',n*5,v,o?.bps??''].join(','));}}}
+ for(const ev of signalLog.filter(x=>x.sessionId===dataSession.sessionId&&x.buildVersion===BUILD_VERSION)){
+  for(const n of HORIZONS){for(const v of ['A','B','C']){
+   const o=ev.outcomes?.[n]?.[v],h1=ev.structure?.higherTimeframe||{},m15=ev.structure?.fifteenMinute||{},tr=ev.structure?.fiveMinuteTrigger||{};
+   lines.push([new Date(ev.time).toISOString(),new Date(ev.candleTime).toISOString(),ev.entry,ev.long,ev.short,ev.predictability,ev.variants.A,ev.variants.B,ev.variants.C,csvCell(h1.direction),csvCell(h1.regime),csvCell(h1.status),csvCell(h1.trendStatus),csvCell(h1.location),h1.sampleCandles??'',csvCell(m15.regime),csvCell(m15.status),m15.sampleCandles??'',m15.swingHighs??'',m15.swingLows??'',m15.upperTouches??'',m15.lowerTouches??'',csvCell(`H1:${h1.location||'UNKNOWN'}|M15:${m15.location||'UNKNOWN'}`),csvCell(ev.structure?.advisory?.contextBias),csvCell(ev.structure?.advisory?.action),csvCell(tr.status),csvCell((tr.reasonCodes||[]).join('|')),csvCell(ev.structure?.candidate?.action),csvCell(ev.structure?.candidate?.side),csvCell(ev.structure?.authorization?.LONG?.authorized),csvCell(ev.structure?.authorization?.SHORT?.authorized),csvCell((ev.structure?.candidate?.reasonCodes||ev.structure?.advisory?.reasonCodes||[]).join('|')),ev.feedHealth?.xrp5mSampleCandles??'',ev.feedHealth?.btc15mAvailable===true,ev.feedHealth?.btc15mSampleCandles??'',ev.feedHealth?.xrp5mGaps??'',ev.feedHealth?.btc15mGaps??'',ev.executionClass||'',ev.executionEligible===true,ev.executionAgeMs??'',ev.buildVersion||'',ev.sessionId||'',ev.sessionDate||'',n*5,v,o?.bps??''].join(','));
+  }}
+}
  const blob=new Blob([lines.join('\n')],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`xrp-quant-signal-journal-${BUILD_VERSION}-${dataSession.sessionDate}-${dataSession.sessionId}.csv`;a.click();URL.revokeObjectURL(url);
 }
 function persistExit(){try{localStorage.setItem(EXIT_KEY,JSON.stringify({trades:shadowTrades.slice(-500),active:shadowPosition}));}catch(e){}scheduleTradeJournalRender();}
@@ -490,6 +619,7 @@ function recentAtr(){return rows.length>15?atr(rows):null;}
 function swingTarget(side,entry){const recent=rows.slice(-21,-1);if(recent.length<10)return entry+(side==='LONG'?1:-1)*(recentAtr()||entry*.002)*2;return side==='LONG'?Math.max(...recent.map(c=>+c[2])):Math.min(...recent.map(c=>+c[3]));}
 function openShadowPosition(ev){
  if(!ev||!['LONG','SHORT'].includes(ev.variants.C))return;
+ if(ev.executionEligible!==true){logCockpitEvent({eventType:'SHADOW_ENTRY_REJECTED',relatedEventId:ev.eventId,side:ev.variants.C,reason:'CATCHUP_BAR_NOT_EXECUTABLE',executionAuthorized:false});return;}
  const side=ev.variants.C,entry=+ev.entry,a=+ev.atr,plan=ev.leveragePlan,target=+ev.target;
  const structuralAuthorization=window.EntryEngine?.authorizeSignal?EntryEngine.authorizeSignal(ev.structure,side):{authorized:false,reasonCodes:['STRUCTURAL_ENGINE_UNAVAILABLE']};
  if(structuralAuthorization.authorized!==true){logCockpitEvent({eventType:'STRUCTURAL_ENTRY_REJECTED',relatedEventId:ev.eventId,side,entry,reasonCodes:structuralAuthorization.reasonCodes||['STRUCTURE_GATE_REJECTED'],executionAuthorized:false});return;}
@@ -742,7 +872,7 @@ function bindTradeSimulator(){
  $('simSendTrade').onclick=submitActiveTradeToMachine;$('simExcludeTrade').onclick=excludeActiveTradeFromTraining;if($('simExportTrades'))$('simExportTrades').onclick=exportSimTrades;if($('journalExportTrades'))$('journalExportTrades').onclick=exportSimTrades;if($('journalTradeFilter'))$('journalTradeFilter').addEventListener('change',()=>{journalVisibleLimit=25;renderTradeJournal();});if($('journalLoadMore'))$('journalLoadMore').onclick=()=>{journalVisibleLimit+=25;renderTradeJournal();};
 }
 
-function calculateSignals(){if(rows.length<60||btcRows.length<22)return;let closes=rows.map(z=>+z[4]),vols=rows.map(z=>+z[5]||0),e9=ema(closes.slice(-80),9),e21=ema(closes.slice(-100),21),rv=rsi(closes),roc=(closes.at(-1)/closes.at(-7)-1)*100,volAvg=vols.slice(-21,-1).reduce((a,b)=>a+b,0)/20,relVol=volAvg?vols.at(-1)/volAvg:1,btc=btcRows.map(z=>+z[4]),btcUp=ema(btc,9)>ema(btc,21),pred=predictability(closes,rows),threshold=pred.score>=65?25:pred.score>=40?30:40;let tL=e9>e21?20:0,tS=e9<e21?20:0,mL=roc>0?clamp(roc/.12*25,0,25):0,mS=roc<0?clamp(-roc/.12*25,0,25):0,rL=rv>=50&&rv<=70?15:rv>70&&rv<78?8:0,rS=rv<=50&&rv>=30?15:rv<30&&rv>22?8:0,v=relVol>=1.15?15:relVol>=.9?8:0,bL=btcUp?10:0,bS=btcUp?0:10,long=Math.round(clamp(tL+mL+rL+v+bL,0,100)),short=Math.round(clamp(tS+mS+rS+v+bS,0,100));let candidate='WAIT',reason='Nessun punteggio supera la soglia adattiva o il vantaggio direzionale è insufficiente.';if(long>=threshold&&long-short>=8){candidate='LONG CANDIDATE';reason='LONG supera la soglia e prevale di almeno 8 punti. Non è un ordine.'}else if(short>=threshold&&short-long>=8){candidate='SHORT CANDIDATE';reason='SHORT supera la soglia e prevale di almeno 8 punti. Non è un ordine.'}currentSignal={long,short,threshold,btcUp,side:candidate.startsWith('LONG')?'LONG':candidate.startsWith('SHORT')?'SHORT':'WAIT'};$('longScore').textContent=long+'/100';$('shortScore').textContent=short+'/100';$('longState').textContent=long>=threshold?'Sopra soglia':'Sotto soglia';$('shortState').textContent=short>=threshold?'Sopra soglia':'Sotto soglia';$('predictability').textContent=pred.score+'/100 · ER '+pred.er.toFixed(2);$('regime').textContent=(pred.score>=65?'HIGH':pred.score>=40?'MEDIUM':'LOW')+' · soglia '+threshold;$('candidate').textContent=candidate;$('candidate').className=candidate==='LONG CANDIDATE'?'g':candidate==='SHORT CANDIDATE'?'r':'a';$('btc2').textContent=btcUp?'UP':'DOWN';$('cTrend').textContent='L '+tL+' / S '+tS;$('cMomentum').textContent='L '+mL.toFixed(0)+' / S '+mS.toFixed(0);$('cRsi').textContent='L '+rL+' / S '+rS;$('cVolume').textContent=v+' each';$('cBtc').textContent='L '+bL+' / S '+bS;$('cEr').textContent=pred.er.toFixed(2);$('signalReason').textContent=reason+' Score euristici, non probabilità, da validare con backtest.'}
+function calculateSignals(){if(rows.length<60)return;let closes=rows.map(z=>+z[4]),vols=rows.map(z=>+z[5]||0),e9=ema(closes.slice(-80),9),e21=ema(closes.slice(-100),21),rv=rsi(closes),roc=(closes.at(-1)/closes.at(-7)-1)*100,volAvg=vols.slice(-21,-1).reduce((a,b)=>a+b,0)/20,relVol=volAvg?vols.at(-1)/volAvg:1,btcClosed=btcRows.filter(z=>z[6]===true),btc=btcClosed.map(z=>+z[4]),btcUp=window.MarketDataRecovery?.hasContiguousClosedRows(btcClosed,900000,22)===true?ema(btc,9)>ema(btc,21):null,pred=predictability(closes,rows),threshold=pred.score>=65?25:pred.score>=40?30:40;let tL=e9>e21?20:0,tS=e9<e21?20:0,mL=roc>0?clamp(roc/.12*25,0,25):0,mS=roc<0?clamp(-roc/.12*25,0,25):0,rL=rv>=50&&rv<=70?15:rv>70&&rv<78?8:0,rS=rv<=50&&rv>=30?15:rv<30&&rv>22?8:0,v=relVol>=1.15?15:relVol>=.9?8:0,bL=btcUp===true?10:0,bS=btcUp===false?10:0,long=Math.round(clamp(tL+mL+rL+v+bL,0,100)),short=Math.round(clamp(tS+mS+rS+v+bS,0,100));let candidate='WAIT',reason='Nessun punteggio supera la soglia adattiva o il vantaggio direzionale è insufficiente.';if(long>=threshold&&long-short>=8){candidate='LONG CANDIDATE';reason='LONG supera la soglia e prevale di almeno 8 punti. Non è un ordine.'}else if(short>=threshold&&short-long>=8){candidate='SHORT CANDIDATE';reason='SHORT supera la soglia e prevale di almeno 8 punti. Non è un ordine.'}currentSignal={long,short,threshold,btcUp,side:candidate.startsWith('LONG')?'LONG':candidate.startsWith('SHORT')?'SHORT':'WAIT'};$('longScore').textContent=long+'/100';$('shortScore').textContent=short+'/100';$('longState').textContent=long>=threshold?'Sopra soglia':'Sotto soglia';$('shortState').textContent=short>=threshold?'Sopra soglia':'Sotto soglia';$('predictability').textContent=pred.score+'/100 · ER '+pred.er.toFixed(2);$('regime').textContent=(pred.score>=65?'HIGH':pred.score>=40?'MEDIUM':'LOW')+' · soglia '+threshold;$('candidate').textContent=candidate;$('candidate').className=candidate==='LONG CANDIDATE'?'g':candidate==='SHORT CANDIDATE'?'r':'a';$('btc2').textContent=btcUp===null?'N/D':btcUp?'UP':'DOWN';$('cTrend').textContent='L '+tL+' / S '+tS;$('cMomentum').textContent='L '+mL.toFixed(0)+' / S '+mS.toFixed(0);$('cRsi').textContent='L '+rL+' / S '+rS;$('cVolume').textContent=v+' each';$('cBtc').textContent='L '+bL+' / S '+bS+(btcUp===null?' · N/D':'');$('cEr').textContent=pred.er.toFixed(2);$('signalReason').textContent=reason+' Score euristici, non probabilità, da validare con backtest.'}
 function evaluateHybrid(k){
  if(!currentSignal||!k)return;
  const ts=Number(k.start),side=currentSignal.side,spreadBps=currentSpreadBps();
@@ -760,8 +890,8 @@ function evaluateHybrid(k){
  $('hybridPersistence').textContent=hybridState.count+' / 3';
 }
 function paint(){/* The main candlestick chart is the only visible price-history surface. */}
-function update(){if($('equityInput'))renderCapitalFee();const freshPrice=currentObservedPrice();if(freshPrice>0){let p=freshPrice;if($('manualEntry')&&(!$('manualEntry').value||$('manualEntry').dataset.auto==='true')){$('manualEntry').value=p.toFixed(5);$('manualEntry').dataset.auto='true';}$('price').textContent=p.toFixed(5)+' USDT';if(Number.isFinite(+lastTick.price24hPcnt))$('change').textContent=(+lastTick.price24hPcnt*100).toFixed(2)+'%';if(Number.isFinite(+lastTick.turnover24h))$('turnover').textContent=(+lastTick.turnover24h).toLocaleString('en-US',{maximumFractionDigits:0})+' USDT'}else{$('price').textContent='— USDT'}if(rows.length>15){let c=rows.map(z=>+z[4]),e9=ema(c.slice(-80),9),e21=ema(c.slice(-100),21),rv=rsi(c),av=atr(rows),p=+rows[rows.length-1][4];$('ema9').textContent=e9.toFixed(5);$('ema21').textContent=e21.toFixed(5);$('rsi').textContent=rv.toFixed(1);$('atr').textContent=(av/p*100).toFixed(3)+'%';$('trend').textContent=e9>e21?'BULLISH':'BEARISH';$('trend').className='value '+(e9>e21?'g':'r');/* legacy RSI label removed; adaptive engine renders RSI contribution */}if(btcRows.length>21){let b=btcRows.map(z=>+z[4]),d=ema(b,9)>ema(b,21)?'UP':'DOWN';$('btc').textContent=d;$('btc2').textContent=d;$('btc2').className='value '+(d==='UP'?'g':'r')}if(bid&&ask)$('spread').textContent=((ask-bid)/((ask+bid)/2)*10000).toFixed(2)+' bps';renderLiveQuoteHeartbeat();paint();calculateSignals();manageShadowPosition();settleOutcomes();recordClosedCandle();if($('manualRiskPreview'))evaluateManualTradePreview()}
-function upsert(arr,k){let i=arr.findIndex(x=>x[0]===k[0]);if(i>=0)arr[i]=k;else arr.push(k);arr.sort((a,b)=>a[0]-b[0]);if(arr.length>220)arr.shift()}
+function update(){if($('equityInput'))renderCapitalFee();const freshPrice=currentObservedPrice();if(freshPrice>0){let p=freshPrice;if($('manualEntry')&&(!$('manualEntry').value||$('manualEntry').dataset.auto==='true')){$('manualEntry').value=p.toFixed(5);$('manualEntry').dataset.auto='true';}$('price').textContent=p.toFixed(5)+' USDT';if(Number.isFinite(+lastTick.price24hPcnt))$('change').textContent=(+lastTick.price24hPcnt*100).toFixed(2)+'%';if(Number.isFinite(+lastTick.turnover24h))$('turnover').textContent=(+lastTick.turnover24h).toLocaleString('en-US',{maximumFractionDigits:0})+' USDT'}else{$('price').textContent='— USDT'}if(rows.length>15){let c=rows.map(z=>+z[4]),e9=ema(c.slice(-80),9),e21=ema(c.slice(-100),21),rv=rsi(c),av=atr(rows),p=+rows[rows.length-1][4];$('ema9').textContent=e9.toFixed(5);$('ema21').textContent=e21.toFixed(5);$('rsi').textContent=rv.toFixed(1);$('atr').textContent=(av/p*100).toFixed(3)+'%';$('trend').textContent=e9>e21?'BULLISH':'BEARISH';$('trend').className='value '+(e9>e21?'g':'r');/* legacy RSI label removed; adaptive engine renders RSI contribution */}if(btcRows.length>21){let b=btcRows.map(z=>+z[4]),d=ema(b,9)>ema(b,21)?'UP':'DOWN';$('btc').textContent=d;$('btc2').textContent=d;$('btc2').className='value '+(d==='UP'?'g':'r')}if(bid&&ask)$('spread').textContent=((ask-bid)/((ask+bid)/2)*10000).toFixed(2)+' bps';renderLiveQuoteHeartbeat();paint();calculateSignals();manageShadowPosition();settleOutcomes();recordClosedCandle();renderMarketDataDiagnostics();if($('manualRiskPreview'))evaluateManualTradePreview()}
+function upsert(arr,k){let i=arr.findIndex(x=>x[0]===k[0]);if(i>=0){const prev=arr[i];if(prev?.[6]===true&&k[6]!==true)return;if(prev?.[6]===true&&prev?.[7]==='WEBSOCKET'&&k?.[7]!=='WEBSOCKET')return;arr[i]=k;}else arr.push(k);arr.sort((a,b)=>a[0]-b[0]);if(arr.length>220)arr.shift()}
 function renderLiveQuoteHeartbeat(){
  const ageMs=marketDataAt?Math.max(0,Date.now()-marketDataAt):Infinity;
  const price=currentObservedPrice();
@@ -898,10 +1028,11 @@ function connect(){
  try{
   ws=new WebSocket('wss://stream.bybit.com/v5/public/linear');
   ws.onopen=()=>{
-   retry=1000;$('conn').textContent='● SUBSCRIBING';$('conn').style.color='var(--a)';
+   retry=1000;wsConnectionCount++;$('conn').textContent='● SUBSCRIBING';$('conn').style.color='var(--a)';
+   logCockpitEvent({eventType:'MARKET_DATA_WEBSOCKET_OPEN',connectionCount:wsConnectionCount,connectedAt:Date.now(),previousDisconnectAt:lastWsDisconnectAt||null,previousDisconnectReason:lastWsDisconnectReason||null,lastXrpWs5mAt:lastXrpWs5mAt||null,lastBtcWs15mAt:lastBtcWs15mAt||null,executionAuthorized:false});
    ws.send(JSON.stringify({op:'subscribe',args:['tickers.XRPUSDT','orderbook.1.XRPUSDT','kline.1.XRPUSDT','kline.5.XRPUSDT','kline.15.XRPUSDT','kline.60.XRPUSDT','kline.15.BTCUSDT']}));
    stopWsPing();wsPingTimer=setInterval(()=>{if(ws&&ws.readyState===WebSocket.OPEN)try{ws.send(JSON.stringify({op:'ping'}));}catch(e){}},20000);
-   if(window.ChartCockpit)ChartCockpit.loadHistory(['1','5','15','60']).then(()=>reconcileActiveShadowTrade('WEBSOCKET_RECONNECT')).catch(e=>ChartCockpit.setStatus('REST RESYNC ERROR',false));
+   if(window.ChartCockpit)ChartCockpit.loadHistory(['1','5','15','60']).then(()=>recoverSignalBuffers('WEBSOCKET_CONNECTED')).then(()=>reconcileActiveShadowTrade('WEBSOCKET_RECONNECT')).catch(e=>ChartCockpit.setStatus('REST RESYNC ERROR',false));
    refreshTickerFallback(true);
   };
   ws.onmessage=e=>{
@@ -910,14 +1041,16 @@ function connect(){
    if(m.topic==='tickers.XRPUSDT'&&m.data){applyTickerMessage(m,'WEBSOCKET');}
    else if(m.topic==='orderbook.1.XRPUSDT'&&m.data){applyOrderbookMessage(m);}
    else if(m.topic==='kline.1.XRPUSDT'&&Array.isArray(m.data)){m.data.forEach(k=>{ChartCockpit.update('1',k);if(k.confirm===true)processLiveConfirmedMinute(k);});}
-   else if(m.topic==='kline.5.XRPUSDT'&&Array.isArray(m.data)){m.data.forEach(k=>{ChartCockpit.update('5',k);upsert(rows,[+k.start,+k.start,+k.high,+k.low,+k.close,+k.volume,!!k.confirm]);update();evaluateHybrid(k);});}
+   else if(m.topic==='kline.5.XRPUSDT'&&Array.isArray(m.data)){lastXrpWs5mAt=Date.now();m.data.forEach(k=>{ChartCockpit.update('5',k);upsert(rows,[+k.start,+k.start,+k.high,+k.low,+k.close,+k.volume,!!k.confirm,'WEBSOCKET']);update();evaluateHybrid(k);});renderMarketDataDiagnostics();}
    else if(m.topic==='kline.15.XRPUSDT'&&Array.isArray(m.data)){m.data.forEach(k=>ChartCockpit.update('15',k));}
    else if(m.topic==='kline.60.XRPUSDT'&&Array.isArray(m.data)){m.data.forEach(k=>ChartCockpit.update('60',k));}
-   else if(m.topic==='kline.15.BTCUSDT'&&Array.isArray(m.data)){m.data.forEach(k=>upsert(btcRows,[+k.start,+k.start,+k.high,+k.low,+k.close,+k.volume,!!k.confirm]));update();}
+   else if(m.topic==='kline.15.BTCUSDT'&&Array.isArray(m.data)){lastBtcWs15mAt=Date.now();m.data.forEach(k=>upsert(btcRows,[+k.start,+k.start,+k.high,+k.low,+k.close,+k.volume,!!k.confirm,'WEBSOCKET']));update();renderMarketDataDiagnostics();}
   };
-  ws.onerror=()=>{$('conn').textContent='● STREAM ERROR';$('conn').style.color='var(--r)';};
-  ws.onclose=()=>{
-   stopWsPing();$('conn').textContent='● RECONNECTING';$('conn').style.color='var(--a)';
+  ws.onerror=()=>{$('conn').textContent='● STREAM ERROR';$('conn').style.color='var(--r)';logCockpitEvent({eventType:'MARKET_DATA_WEBSOCKET_ERROR',connectionCount:wsConnectionCount,occurredAt:Date.now(),executionAuthorized:false});};
+  ws.onclose=(event)=>{
+   stopWsPing();lastWsDisconnectAt=Date.now();lastWsDisconnectReason=`code=${event?.code??'N/D'} clean=${event?.wasClean===true} reason=${String(event?.reason||'').slice(0,120)}`;$('conn').textContent='● RECONNECTING';$('conn').style.color='var(--a)';
+   logCockpitEvent({eventType:'MARKET_DATA_WEBSOCKET_CLOSED',connectionCount:wsConnectionCount,closedAt:lastWsDisconnectAt,closeCode:event?.code??null,wasClean:event?.wasClean===true,closeReason:event?.reason||'',xrp5mAgeMs:lastXrpWs5mAt?lastWsDisconnectAt-lastXrpWs5mAt:null,btc15mAgeMs:lastBtcWs15mAt?lastWsDisconnectAt-lastBtcWs15mAt:null,reconnectDelayMs:retry,executionAuthorized:false});
+   renderMarketDataDiagnostics();
    if(reconnectTimer)clearTimeout(reconnectTimer);
    reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect();},retry);retry=Math.min(retry*2,15000);
   };
@@ -925,8 +1058,14 @@ function connect(){
 }
 setInterval(renderLiveQuoteHeartbeat,1000);
 setInterval(()=>refreshTickerFallback(false),1000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshTickerFallback(true);if(!ws||ws.readyState===WebSocket.CLOSED)connect();if(window.ChartCockpit)ChartCockpit.loadHistory(['1','5','15','60']).then(()=>reconcileActiveShadowTrade('APP_FOREGROUND_RESUME')).catch(()=>{});else reconcileActiveShadowTrade('APP_FOREGROUND_RESUME');}});
-window.addEventListener('online',()=>{refreshTickerFallback(true);connect();if(window.ChartCockpit)ChartCockpit.loadHistory(['1','5','15','60']).then(()=>reconcileActiveShadowTrade('NETWORK_ONLINE')).catch(()=>{});else reconcileActiveShadowTrade('NETWORK_ONLINE');});
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'){lastAppHiddenAt=Date.now();logCockpitEvent({eventType:'APP_BACKGROUND',hiddenAt:lastAppHiddenAt,wsConnectionCount,executionAuthorized:false});return;}
+ const resumedAt=Date.now();logCockpitEvent({eventType:'APP_FOREGROUND_RESUME',resumedAt,backgroundDurationMs:lastAppHiddenAt?resumedAt-lastAppHiddenAt:null,wsConnectionCount,executionAuthorized:false});
+ lastAppHiddenAt=0;refreshTickerFallback(true);if(!ws||ws.readyState===WebSocket.CLOSED)connect();resyncMarketData('APP_FOREGROUND_RESUME',{refreshChart:true});
+});
+window.addEventListener('offline',()=>{lastWsDisconnectAt=Date.now();lastWsDisconnectReason='browser offline';logCockpitEvent({eventType:'MARKET_DATA_NETWORK_OFFLINE',occurredAt:lastWsDisconnectAt,wsConnectionCount,executionAuthorized:false});renderMarketDataDiagnostics();});
+window.addEventListener('online',()=>{logCockpitEvent({eventType:'MARKET_DATA_NETWORK_ONLINE',occurredAt:Date.now(),wsConnectionCount,executionAuthorized:false});refreshTickerFallback(true);connect();resyncMarketData('NETWORK_ONLINE',{refreshChart:true});});
+setInterval(()=>verifySignalFeedContinuity().catch(error=>console.warn('Feed continuity check failed:',error)),60000);
 
 
 const CAP_KEY='xrpQuantCapitalV098';
@@ -1023,8 +1162,13 @@ function saveCapital(){try{localStorage.setItem(CAP_KEY,JSON.stringify({equity:n
 loadCapital();bindTradeSimulator();renderExit();if(window.ChartCockpit)ChartCockpit.init();
 CockpitCore.seedInitialFeedback().then(refreshCockpit).catch(err=>{$('auditStorageState').textContent='STORAGE ERROR';console.warn(err)});
 $('saveFeedback').onclick=saveOperatorFeedback;$('exportAudit').onclick=exportCockpitAudit;if($('journalResetAll'))$('journalResetAll').onclick=resetAllJournalRecords;renderDataSessionInfo();
-if($('exportLog'))$('exportLog').onclick=exportJournal;if($('exportExit'))$('exportExit').onclick=exportExitJournal;if($('clearLog'))$('clearLog').onclick=()=>{if(confirm('Cancellare soltanto l’archivio tecnico dei segnali A/B/C? Lo storico dei trade e le posizioni paper non verranno eliminati.')){signalLog=[];persistLog();renderJournal()}};renderJournal();document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='chart'){refreshCockpit();setTimeout(()=>ChartCockpit.resize(),40)}});async function bootstrap(){try{const [x,b]=await Promise.all([fetch('https://api.bybit.com/v5/market/kline?category=linear&symbol=XRPUSDT&interval=5&limit=200').then(r=>r.json()),fetch('https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=15&limit=30').then(r=>r.json())]);if(x.retCode!==0||b.retCode!==0)throw Error('Bybit REST bootstrap error');rows=x.result.list.slice().reverse().map(k=>[+k[0],+k[0],+k[2],+k[3],+k[4],+k[5],true]);btcRows=b.result.list.slice().reverse().map(k=>[+k[0],+k[0],+k[2],+k[3],+k[4],+k[5],true]);if(rows.length)rows[rows.length-1][6]=false;if(btcRows.length)btcRows[btcRows.length-1][6]=false;lastLoggedCandleTime=rows.length>1?+rows[rows.length-2][0]:0;update()}catch(e){$('err').textContent='Storico iniziale non caricato: '+e.message+'; provo comunque lo streaming live.'}}
-bootstrap().finally(()=>{connect();refreshTickerFallback(true);reconcileActiveShadowTrade('APP_STARTUP');});
+if($('exportLog'))$('exportLog').onclick=exportJournal;if($('exportExit'))$('exportExit').onclick=exportExitJournal;if($('clearLog'))$('clearLog').onclick=()=>{if(confirm('Cancellare soltanto l’archivio tecnico dei segnali A/B/C? Lo storico dei trade e le posizioni paper non verranno eliminati.')){signalLog=[];persistLog();renderJournal()}};renderJournal();document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='chart'){refreshCockpit();setTimeout(()=>ChartCockpit.resize(),40)}});async function bootstrap(){
+ try{if(window.ChartCockpit)await ChartCockpit.loadHistory(['1','5','15','60']);}
+ catch(error){console.warn('Chart history bootstrap failed:',error);}
+ try{await recoverSignalBuffers('APP_STARTUP');}
+ catch(error){$('err').textContent='Storico iniziale non caricato: '+error.message+'; provo comunque lo streaming live.';}
+}
+bootstrap().finally(()=>{connect();refreshTickerFallback(true);reconcileActiveShadowTrade('APP_STARTUP');renderMarketDataDiagnostics();});
 // PWA auto-update: check the deployed worker at startup and whenever the app
 // returns to the foreground. Keep localStorage (journal/settings) untouched.
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

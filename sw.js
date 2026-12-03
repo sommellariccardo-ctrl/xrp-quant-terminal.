@@ -1,5 +1,5 @@
-/* XRP Quant Terminal PWA Service Worker — build 0.9.13 TEMP */
-const CACHE_NAME = 'xrp-quant-v0913-temp';
+/* XRP Quant Terminal PWA Service Worker — build 0.9.14 TEMP */
+const CACHE_NAME = 'xrp-quant-v0914-temp';
 const CACHE_PREFIX = 'xrp-quant-';
 const BASE = self.registration.scope;
 const APP_FILES = [
@@ -9,6 +9,7 @@ const APP_FILES = [
   BASE + 'chart-engine.js',
   BASE + 'entry-engine.js',
   BASE + 'bybit-live-feed.js',
+  BASE + 'market-data-recovery.js',
   BASE + 'trade-reconciliation.js',
   BASE + 'manifest.webmanifest',
   BASE + 'icon-192.png',

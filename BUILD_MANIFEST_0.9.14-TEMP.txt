@@ -1,0 +1,23 @@
+XRP Quant Terminal 0.9.14-TEMP
+Build date: 2026-12-02
+Base: 0.9.13-TEMP
+Mode: PAPER/SHADOW only
+Purpose: H1 context + M15 boundary location + M5 reaction; independent feed recovery; no retrospective execution.
+
+Files and SHA-256 are listed below.
+1fda226abf474eab94cb00fe314970782f589ba3a9f3ff3f2c502fb5cd73f584  index.html
+b366a292b6e1407c3c768c2e6461d290615ffbb117463255bc887114a4ae95f4  chart-engine.js
+b1b6135665dd89c070753ffc0e6f831285845adbe6e7f5e6201f9f7aeaa104bf  cockpit-core.js
+05e3b4cca69045c667f125441dc685d728ed883ae48beb4dd58c1e4ffdadb0c3  entry-engine.js
+2a10e05dc5ee63d5763a3501c2d1ef456100af9926a0db051309a09737fab9db  bybit-live-feed.js
+34e30eb87b44ce32e3cfda92ee0be609ffa482c8bad4efbb047687e974be5ac3  market-data-recovery.js
+20bd9888bf8703bc4c10aa62a542d164ba96533f0108b97678c540e2c613fa4c  trade-reconciliation.js
+f2d551cb5001169a4c774148a299574f31bde40793cca4b3620ee9729d4f9093  sw.js
+13d90607d38a2bcf54b74c7cd610aa0eabaca05ec5c5c12dd9860879fe9df50f  manifest.webmanifest
+e3dcb33c33789eb337905b44e19f27ac0889713bd57151ba4dd6e698bca50954  icon-192.png
+7ed1f206230a8e75c0139262a08f46987b5af6265398b67d1b28805bec1de784  icon-512.png
+25dfff1da6a2a32e37802eb79d8c03a5a0ff658db0a1e6d76ed7a07d72e5e8be  README.md
+f16a7f88b06d3d5972c3c6c5055b1d5553e8caf4f428af4f4b3da4bdd5504eab  README_0.9.14-TEMP.md
+f0da67b7fe37db6c31de415ec4fe1861ba616fdd18bc296b9b6b49805c83cb2c  RELEASE_NOTES_0.9.14-TEMP.md
+bdc3ab05cce00b5d2958577db4013dabc02bd3e729e71ebf697e9f334d50673d  DEPLOYMENT_CHECKLIST_0.9.14-TEMP.md
+7db0925e038d9b6595a969e449833921b03785a1ef7f7402c3b05eb161c4a31a  VALIDATION_REPORT_0.9.14-TEMP.md

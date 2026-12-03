@@ -1,11 +1,11 @@
-/* XRP Quant Terminal — Structural Entry Gate v0.3.0
+/* XRP Quant Terminal — Structural Entry Gate v0.4.0
  * Analyses confirmed XRP 1h/15m structure and 5m reaction candles.
  * Returns an authorization verdict for the application; never routes or executes orders.
  */
 (function (root) {
   'use strict';
 
-  const VERSION = '0.3.0';
+  const VERSION = '0.4.0';
   const MODE = 'OBSERVE_ONLY';
   const TF_1H = '60';
   const TF_15M = '15';
@@ -167,73 +167,115 @@
   }
 
   function makeAdvisory(hourly, fifteen) {
-    const result = { action: 'WAIT', allowedSides: [], reasonCodes: [] };
-    if (hourly.status !== 'STRUCTURE_DETECTED') {
-      result.reasonCodes.push('H1_STRUCTURE_UNAVAILABLE');
+    const result = { action: 'WAIT', allowedSides: [], contextBias: 'UNKNOWN', reasonCodes: [] };
+    const direction = hourly.direction || 'UNKNOWN';
+    const h1Regime = hourly.regime || 'UNKNOWN';
+
+    // H1 provides directional context, not a second entry-location filter.
+    // A fitted H1 envelope is still used to veto prices that have already broken
+    // outside it, but the entry itself is located on M15 and confirmed on M5.
+    if (hourly.status === 'STRUCTURE_DETECTED' &&
+        ['BELOW_RANGE', 'ABOVE_RANGE'].includes(hourly.location)) {
+      result.reasonCodes.push('H1_PRICE_OUTSIDE_CONFIRMED_ENVELOPE');
       return result;
     }
+
+    const directionRegimeConflict =
+      (h1Regime === 'RISING_CHANNEL' && direction === 'DOWN') ||
+      (h1Regime === 'FALLING_CHANNEL' && direction === 'UP') ||
+      (['RISING_CHANNEL', 'FALLING_CHANNEL'].includes(h1Regime) && !['UP', 'DOWN'].includes(direction));
+    if (directionRegimeConflict) {
+      result.reasonCodes.push('H1_TREND_CHANNEL_CONFLICT');
+      return result;
+    }
+
+    if (direction === 'UP') {
+      result.contextBias = 'UP';
+      result.reasonCodes.push(hourly.status === 'STRUCTURE_DETECTED' ? 'H1_UP_CONTEXT_CONFIRMED' : 'H1_UP_SWING_CONTEXT_ONLY');
+    } else if (direction === 'DOWN') {
+      result.contextBias = 'DOWN';
+      result.reasonCodes.push(hourly.status === 'STRUCTURE_DETECTED' ? 'H1_DOWN_CONTEXT_CONFIRMED' : 'H1_DOWN_SWING_CONTEXT_ONLY');
+    } else if (h1Regime === 'RANGE' && hourly.status === 'STRUCTURE_DETECTED') {
+      result.contextBias = 'FLAT';
+      result.reasonCodes.push('H1_FLAT_RANGE_CONTEXT_CONFIRMED');
+    } else {
+      result.reasonCodes.push(direction === 'UNKNOWN' ? `H1_TREND_${hourly.trendStatus || hourly.status || 'UNAVAILABLE'}` : 'H1_TREND_MIXED_NO_CONFIRMED_RANGE');
+      return result;
+    }
+
     if (fifteen.status !== 'STRUCTURE_DETECTED') {
-      result.reasonCodes.push('M15_STRUCTURE_UNAVAILABLE');
+      result.reasonCodes.push(`M15_${fifteen.status || 'STRUCTURE_UNAVAILABLE'}`);
+      result.diagnostics = {
+        timeframe: '15', status: fifteen.status || 'UNKNOWN',
+        sampleCandles: fifteen.sampleCandles || 0,
+        swingHighs: fifteen.swingHighs ?? null, swingLows: fifteen.swingLows ?? null,
+        upperTouches: fifteen.upperTouches ?? 0, lowerTouches: fifteen.lowerTouches ?? 0
+      };
       return result;
     }
-    if (hourly.regime === 'COMPLEX' || fifteen.regime === 'COMPLEX') {
-      result.reasonCodes.push('MULTI_TF_STRUCTURE_COMPLEX');
+    if (fifteen.regime === 'COMPLEX') {
+      result.reasonCodes.push('M15_STRUCTURE_COMPLEX');
+      return result;
+    }
+    if (['BELOW_RANGE', 'ABOVE_RANGE'].includes(fifteen.location)) {
+      result.reasonCodes.push('M15_PRICE_OUTSIDE_CONFIRMED_ENVELOPE');
       return result;
     }
 
-    // A trade must be taken at a real boundary on BOTH timeframes. Being merely
-    // bullish/bearish on 5m or sitting outside either channel is never sufficient.
-    const longAtBothEdges = hourly.location === 'LOWER_EDGE' && fifteen.location === 'LOWER_EDGE';
-    const shortAtBothEdges = hourly.location === 'UPPER_EDGE' && fifteen.location === 'UPPER_EDGE';
+    const atLowerEdge = fifteen.location === 'LOWER_EDGE';
+    const atUpperEdge = fifteen.location === 'UPPER_EDGE';
+    const m15Regime = fifteen.regime;
 
-    if (hourly.regime === 'RANGE') {
-      if (fifteen.regime !== 'RANGE') {
-        result.reasonCodes.push('H1_RANGE_M15_NOT_RANGE');
+    if (result.contextBias === 'UP') {
+      if (!['RISING_CHANNEL', 'RANGE'].includes(m15Regime)) {
+        result.reasonCodes.push('M15_DIRECTION_CONFLICT_WITH_H1_UP');
         return result;
       }
-      if (longAtBothEdges) {
-        result.action = 'LONG_RANGE_EDGE'; result.allowedSides = ['LONG'];
-        result.reasonCodes.push('H1_M15_RANGE_LOWER_EDGE');
-      } else if (shortAtBothEdges) {
-        result.action = 'SHORT_RANGE_EDGE'; result.allowedSides = ['SHORT'];
-        result.reasonCodes.push('H1_M15_RANGE_UPPER_EDGE');
-      } else {
-        if (hourly.location === 'BELOW_RANGE' || hourly.location === 'ABOVE_RANGE' ||
-            fifteen.location === 'BELOW_RANGE' || fifteen.location === 'ABOVE_RANGE') result.reasonCodes.push('PRICE_OUTSIDE_CONFIRMED_RANGE');
-        else result.reasonCodes.push('WAIT_FOR_SAME_RANGE_EDGE_ON_H1_M15');
-      }
+      if (atLowerEdge) {
+        result.action = m15Regime === 'RANGE' ? 'LONG_RANGE_LOWER_EDGE' : 'LONG_PULLBACK_ZONE';
+        result.allowedSides = ['LONG'];
+        result.reasonCodes.push('M15_LOWER_EDGE_IN_H1_UP_CONTEXT');
+      } else result.reasonCodes.push('WAIT_FOR_M15_LOWER_EDGE');
       return result;
     }
 
-    if (hourly.regime === 'RISING_CHANNEL') {
-      if (hourly.direction !== 'UP') { result.reasonCodes.push('H1_RISING_CHANNEL_NOT_CONFIRMED_BY_SWINGS'); return result; }
-      if (!['RISING_CHANNEL', 'RANGE'].includes(fifteen.regime)) { result.reasonCodes.push('M15_DIRECTION_CONFLICT_WITH_H1_UP'); return result; }
-      if (longAtBothEdges) {
+    if (result.contextBias === 'DOWN') {
+      if (!['FALLING_CHANNEL', 'RANGE'].includes(m15Regime)) {
+        result.reasonCodes.push('M15_DIRECTION_CONFLICT_WITH_H1_DOWN');
+        return result;
+      }
+      if (atUpperEdge) {
+        result.action = m15Regime === 'RANGE' ? 'SHORT_RANGE_UPPER_EDGE' : 'SHORT_REJECTION_ZONE';
+        result.allowedSides = ['SHORT'];
+        result.reasonCodes.push('M15_UPPER_EDGE_IN_H1_DOWN_CONTEXT');
+      } else result.reasonCodes.push('WAIT_FOR_M15_UPPER_EDGE');
+      return result;
+    }
+
+    // A confirmed flat H1 range allows both sides. M15 chooses the local side:
+    // lower edge LONG, upper edge SHORT. A local channel narrows that to its trend.
+    if (result.contextBias === 'FLAT') {
+      if (m15Regime === 'RANGE') {
+        if (atLowerEdge) {
+          result.action = 'LONG_RANGE_LOWER_EDGE'; result.allowedSides = ['LONG'];
+          result.reasonCodes.push('H1_M15_FLAT_RANGE_LOWER_EDGE');
+        } else if (atUpperEdge) {
+          result.action = 'SHORT_RANGE_UPPER_EDGE'; result.allowedSides = ['SHORT'];
+          result.reasonCodes.push('H1_M15_FLAT_RANGE_UPPER_EDGE');
+        } else result.reasonCodes.push('WAIT_FOR_M15_RANGE_BOUNDARY');
+      } else if (m15Regime === 'RISING_CHANNEL' && atLowerEdge) {
         result.action = 'LONG_PULLBACK_ZONE'; result.allowedSides = ['LONG'];
-        result.reasonCodes.push('H1_M15_ALIGNED_LOWER_EDGE');
-      } else {
-        if (hourly.location === 'BELOW_RANGE' || hourly.location === 'ABOVE_RANGE' ||
-            fifteen.location === 'BELOW_RANGE' || fifteen.location === 'ABOVE_RANGE') result.reasonCodes.push('PRICE_OUTSIDE_H1_OR_M15_CHANNEL');
-        else result.reasonCodes.push('WAIT_FOR_H1_AND_M15_LOWER_EDGE');
-      }
-      return result;
-    }
-
-    if (hourly.regime === 'FALLING_CHANNEL') {
-      if (hourly.direction !== 'DOWN') { result.reasonCodes.push('H1_FALLING_CHANNEL_NOT_CONFIRMED_BY_SWINGS'); return result; }
-      if (!['FALLING_CHANNEL', 'RANGE'].includes(fifteen.regime)) { result.reasonCodes.push('M15_DIRECTION_CONFLICT_WITH_H1_DOWN'); return result; }
-      if (shortAtBothEdges) {
+        result.reasonCodes.push('H1_FLAT_M15_RISING_CHANNEL_LOWER_EDGE');
+      } else if (m15Regime === 'FALLING_CHANNEL' && atUpperEdge) {
         result.action = 'SHORT_REJECTION_ZONE'; result.allowedSides = ['SHORT'];
-        result.reasonCodes.push('H1_M15_ALIGNED_UPPER_EDGE');
-      } else {
-        if (hourly.location === 'BELOW_RANGE' || hourly.location === 'ABOVE_RANGE' ||
-            fifteen.location === 'BELOW_RANGE' || fifteen.location === 'ABOVE_RANGE') result.reasonCodes.push('PRICE_OUTSIDE_H1_OR_M15_CHANNEL');
-        else result.reasonCodes.push('WAIT_FOR_H1_AND_M15_UPPER_EDGE');
-      }
+        result.reasonCodes.push('H1_FLAT_M15_FALLING_CHANNEL_UPPER_EDGE');
+      } else if (m15Regime === 'RISING_CHANNEL') result.reasonCodes.push('WAIT_FOR_M15_LOWER_EDGE');
+      else if (m15Regime === 'FALLING_CHANNEL') result.reasonCodes.push('WAIT_FOR_M15_UPPER_EDGE');
+      else result.reasonCodes.push('M15_REGIME_NOT_ACTIONABLE');
       return result;
     }
 
-    result.reasonCodes.push('H1_REGIME_NOT_ACTIONABLE');
+    result.reasonCodes.push('H1_CONTEXT_NOT_ACTIONABLE');
     return result;
   }
 
@@ -315,11 +357,16 @@
   }
 
   function authorizeSignal(snapshot, side) {
-    const result = { authorized: false, side: side || null, reasonCodes: [] };
+    const result = { authorized: false, side: side || null, contextBias: 'UNKNOWN', reasonCodes: [] };
     if (!snapshot) { result.reasonCodes.push('STRUCTURE_SNAPSHOT_MISSING'); return result; }
     if (!['LONG', 'SHORT'].includes(side)) { result.reasonCodes.push('SIGNAL_SIDE_WAIT'); return result; }
+
     const candidate = snapshot.candidate || {};
     const trigger = snapshot.fiveMinuteTrigger || {};
+    const h1 = snapshot.higherTimeframe || {};
+    const m15 = snapshot.fifteenMinute || {};
+    const advisory = snapshot.advisory || {};
+
     if (candidate.action !== 'STRUCTURAL_ENTRY_CANDIDATE' || candidate.confirmed !== true) {
       result.reasonCodes.push('STRUCTURAL_CANDIDATE_NOT_CONFIRMED');
       result.reasonCodes.push(...(candidate.reasonCodes || []));
@@ -327,18 +374,51 @@
     }
     if (candidate.side !== side) { result.reasonCodes.push('VARIANT_C_STRUCTURE_SIDE_MISMATCH'); return result; }
     if (trigger.confirmed !== true || trigger.side !== side) { result.reasonCodes.push('5M_REACTION_NOT_CONFIRMED'); return result; }
-    const h1 = snapshot.higherTimeframe || {}, m15 = snapshot.fifteenMinute || {};
-    if (h1.status !== 'STRUCTURE_DETECTED' || m15.status !== 'STRUCTURE_DETECTED') {
-      result.reasonCodes.push('H1_M15_STRUCTURE_NOT_CONFIRMED'); return result;
+
+    // Rebuild H1 context from raw fields. Do not trust a stale advisory/contextBias
+    // to authorize a trade when the underlying trend and envelope disagree.
+    const direction = h1.direction || 'UNKNOWN';
+    const h1Regime = h1.regime || 'UNKNOWN';
+    const h1ChannelConflict =
+      (h1Regime === 'RISING_CHANNEL' && direction === 'DOWN') ||
+      (h1Regime === 'FALLING_CHANNEL' && direction === 'UP') ||
+      (['RISING_CHANNEL', 'FALLING_CHANNEL'].includes(h1Regime) && !['UP', 'DOWN'].includes(direction));
+    if (h1ChannelConflict) { result.reasonCodes.push('H1_TREND_CHANNEL_CONFLICT'); return result; }
+
+    let contextBias = 'UNKNOWN';
+    if (direction === 'UP') contextBias = 'UP';
+    else if (direction === 'DOWN') contextBias = 'DOWN';
+    else if (h1.status === 'STRUCTURE_DETECTED' && h1Regime === 'RANGE') contextBias = 'FLAT';
+    if (contextBias === 'UNKNOWN') { result.reasonCodes.push('H1_CONTEXT_UNAVAILABLE'); return result; }
+    if (advisory.contextBias && advisory.contextBias !== contextBias) {
+      result.reasonCodes.push('H1_CONTEXT_ADVISORY_MISMATCH'); return result;
     }
-    if (side === 'LONG' && (h1.location !== 'LOWER_EDGE' || m15.location !== 'LOWER_EDGE')) {
-      result.reasonCodes.push('LONG_NOT_AT_BOTH_LOWER_EDGES'); return result;
+    if (!Array.isArray(advisory.allowedSides) || !advisory.allowedSides.includes(side)) {
+      result.reasonCodes.push('ADVISORY_DOES_NOT_ALLOW_SIGNAL_SIDE'); return result;
     }
-    if (side === 'SHORT' && (h1.location !== 'UPPER_EDGE' || m15.location !== 'UPPER_EDGE')) {
-      result.reasonCodes.push('SHORT_NOT_AT_BOTH_UPPER_EDGES'); return result;
+    if (h1.status === 'STRUCTURE_DETECTED' && ['BELOW_RANGE', 'ABOVE_RANGE'].includes(h1.location)) {
+      result.reasonCodes.push('H1_PRICE_OUTSIDE_CONFIRMED_ENVELOPE'); return result;
     }
+    if (m15.status !== 'STRUCTURE_DETECTED') {
+      result.reasonCodes.push(`M15_${m15.status || 'STRUCTURE_UNAVAILABLE'}`); return result;
+    }
+    if (['BELOW_RANGE', 'ABOVE_RANGE'].includes(m15.location)) {
+      result.reasonCodes.push('M15_PRICE_OUTSIDE_CONFIRMED_ENVELOPE'); return result;
+    }
+
+    if (side === 'LONG') {
+      if (m15.location !== 'LOWER_EDGE') { result.reasonCodes.push('LONG_NOT_AT_M15_LOWER_EDGE'); return result; }
+      if (contextBias === 'DOWN') { result.reasonCodes.push('LONG_VETOED_BY_H1_DOWN_CONTEXT'); return result; }
+      if (!['RISING_CHANNEL', 'RANGE'].includes(m15.regime)) { result.reasonCodes.push('LONG_M15_REGIME_CONFLICT'); return result; }
+    } else {
+      if (m15.location !== 'UPPER_EDGE') { result.reasonCodes.push('SHORT_NOT_AT_M15_UPPER_EDGE'); return result; }
+      if (contextBias === 'UP') { result.reasonCodes.push('SHORT_VETOED_BY_H1_UP_CONTEXT'); return result; }
+      if (!['FALLING_CHANNEL', 'RANGE'].includes(m15.regime)) { result.reasonCodes.push('SHORT_M15_REGIME_CONFLICT'); return result; }
+    }
+
     result.authorized = true;
-    result.reasonCodes.push('H1_M15_EDGE_AND_5M_REACTION_CONFIRMED');
+    result.contextBias = contextBias;
+    result.reasonCodes.push('H1_CONTEXT_M15_EDGE_AND_5M_REACTION_CONFIRMED');
     return result;
   }
 
@@ -377,12 +457,14 @@
     const fiveMinuteTrigger = analyseFiveMinuteTrigger(m5, side, fifteen, asOfTime);
     const candidate = makeCandidate(advisory, fiveMinuteTrigger);
     const snapshot = {
-      schema: 'xrp-quant-structure-diagnostics/v3', engineVersion: VERSION, mode: MODE,
-      ready: hourly.status === 'STRUCTURE_DETECTED' && fifteen.status === 'STRUCTURE_DETECTED',
+      schema: 'xrp-quant-structure-diagnostics/v4', engineVersion: VERSION, mode: MODE,
+      ready: ['UP', 'DOWN'].includes(hourly.direction) || (hourly.status === 'STRUCTURE_DETECTED' && hourly.regime === 'RANGE'),
       higherTimeframe: hourly, fifteenMinute: fifteen, advisory, fiveMinuteTrigger, candidate,
       dataQuality: {
         confirmed1hCandles: h1.length, confirmed15mCandles: m15.length, confirmed5mCandles: m5.length,
         unconfirmedCandlesExcluded: true, futureCandlesExcluded: true,
+        h1Status: hourly.status, h1TrendStatus: hourly.trendStatus,
+        m15Status: fifteen.status, m15UpperTouches: fifteen.upperTouches ?? 0, m15LowerTouches: fifteen.lowerTouches ?? 0,
         decisionTime: asOfTime === null ? null : asSeconds(asOfTime)
       }
     };
